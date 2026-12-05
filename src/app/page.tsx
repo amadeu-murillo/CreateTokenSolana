@@ -7,49 +7,80 @@ import CostSummary from "@/components/CostSummary";
 import { useCluster } from "@/context/WalletContext";
 import { useLanguage } from "@/context/LanguageContext";
 import homeStyles from "./Home.module.css";
-import { DollarSign, HelpCircle, ShieldCheck, Layers, Flame, Send, Settings } from "lucide-react";
+import {
+  DollarSign,
+  HelpCircle,
+  ShieldCheck,
+  Layers,
+  Flame,
+  Send,
+  Settings,
+  Coins,
+  Lock,
+  TrendingUp,
+} from "lucide-react";
 
 export default function Home() {
   const { cluster } = useCluster();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const isDevnet = cluster === "devnet";
+  const localePrefix =
+    locale === "en" ? "" : locale === "pt-BR" ? "/pt-br" : `/${locale}`;
 
   const ecosystemTools = [
     {
       icon: <Layers size={24} />,
       title: t.nav.liquidityPool,
       description: t.home.ecosystemDesc.liquidityPool,
-      href: "/add-liquidity",
+      href: `${localePrefix}/add-liquidity`,
     },
     {
       icon: <Flame size={24} />,
       title: t.nav.burn,
       description: t.home.ecosystemDesc.burn,
-      href: "/burn",
+      href: `${localePrefix}/burn`,
+    },
+    {
+      icon: <Coins size={24} />,
+      title: t.nav.reclaim,
+      description: t.home.ecosystemDesc.reclaim,
+      href: `${localePrefix}/reclaim`,
+    },
+    {
+      icon: <Lock size={24} />,
+      title: t.nav.vesting,
+      description: t.home.ecosystemDesc.vesting,
+      href: `${localePrefix}/vesting`,
+    },
+    {
+      icon: <TrendingUp size={24} />,
+      title: t.nav.volumeBot,
+      description: t.home.ecosystemDesc.volumeBot,
+      href: `${localePrefix}/volume-bot`,
     },
     {
       icon: <Send size={24} />,
       title: t.nav.airdrop,
       description: t.home.ecosystemDesc.airdrop,
-      href: "/airdrop",
+      href: `${localePrefix}/airdrop`,
     },
     {
       icon: <Settings size={24} />,
       title: t.nav.manage,
       description: t.home.ecosystemDesc.manage,
-      href: "/dashboard",
+      href: `${localePrefix}/dashboard`,
     },
     {
       icon: <DollarSign size={24} />,
       title: t.nav.affiliates,
       description: t.home.ecosystemDesc.affiliates,
-      href: "/affiliates",
+      href: `${localePrefix}/affiliates`,
     },
     {
       icon: <ShieldCheck size={24} />,
       title: t.nav.docs,
       description: t.home.ecosystemDesc.docs,
-      href: "/documentacao",
+      href: `${localePrefix}/documentacao`,
     },
   ];
 

@@ -12,6 +12,9 @@ const dictionary: TranslationDictionary = {
     manage: "权限管理",
     affiliates: "推广返佣 (30%)",
     docs: "技术文档",
+    reclaim: "回收 SOL 租金",
+    vesting: "代币锁仓",
+    volumeBot: "市值机器人",
   },
   wallet: {
     connect: "连接钱包",
@@ -74,14 +77,20 @@ const dictionary: TranslationDictionary = {
     ],
     ecosystemDesc: {
       liquidityPool:
-        "在 Raydium CPMM 或 Meteora Dynamic AMM 上一键创建或撤出 SOL 流动性池。",
-      burn: "销毁代币或 LP 并生成官方 PNG 链上验证证书，同时从空账户回收 SOL 租金。",
+        "在 Raydium CPMM 上一键创建或撤出 SOL 流动性池。",
+      burn: "通过 Raydium Burn & Earn 锁仓 LP，或销毁代币并生成官方 PNG 链上验证证书。",
       airdrop:
         "向数百个钱包地址批量空投代币，自动为接收方初始化 ATA 代币账户。",
       manage: "实时检测 RugCheck 安全评分，在链上永久撤销增发 (Mint) 或冻结 (Freeze) 权限。",
       affiliates:
         "生成专属推广链接，每笔交易在同一笔链上指令中即时获得 30% SOL 返佣。",
       docs: "查阅关于代币经济学、流动性池配置与 RugCheck 安全审计的分步指南。",
+      reclaim:
+        "扫描并关闭零余额 SPL 与 Token-2022 账户，每个账户回收约 0.00204 SOL 租金（用户实得 92%）。",
+      vesting:
+        "将团队代币或 LP 锁定在可验证的链上 Escrow 金库中，并生成可导出的 PNG 锁仓证书。",
+      volumeBot:
+        "通过 Raydium 与 Jupiter 在浏览器内非托管生成 100–750 个独立交易地址并一键归集 SOL。",
     },
   },
   form: {

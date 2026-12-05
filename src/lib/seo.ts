@@ -53,11 +53,12 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
   "/": {
     en: {
       title:
-        "Solana Token Creator — Create SPL Token & Launch Solana Memecoin | No Code Token Builder",
+        "Solana Token Creator — No-Code SPL & Token-2022 (Free Devnet)",
       description:
-        "No-code Solana SPL & Token-2022 Token Builder. Launch tokens in under 60 seconds from 0.10 SOL with 100/100 RugCheck security, Vanity Mint Address, Raydium CPMM Liquidity Pools, Verified Token Vesting, Solana Blinks, and 30% On-Chain Affiliates.",
+        "Create a Solana SPL or Token-2022 token in 60s from 0.10 SOL—test 100% free on Devnet. Includes 100/100 RugCheck security, Raydium CPMM pools, LP Lock, Vesting & 30% on-chain affiliates.",
       keywords: [
         "Solana Token Creator",
+        "Create Solana Token Free Devnet",
         "Create SPL Token",
         "Launch Solana Memecoin",
         "No Code Token Builder",
@@ -71,9 +72,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     },
     es: {
       title:
-        "Creador de Tokens Solana — Crear Token SPL y Lanzar Memecoin en Solana Sin Código",
+        "Creador de Tokens Solana — SPL y Token-2022 Sin Código (Devnet Gratis)",
       description:
-        "Crea tokens SPL y Token-2022 en Solana sin programar en menos de 60 segundos desde 0.10 SOL. Seguridad RugCheck 100/100, Vanity Mint, pools en Raydium CPMM, Vesting verificable, Solana Blinks y 30% de afiliados on-chain.",
+        "Crea un token SPL o Token-2022 en Solana en 60s desde 0.10 SOL o prueba gratis en Devnet. Seguridad RugCheck 100/100, pools Raydium CPMM, LP Lock, Vesting y 30% de afiliados on-chain.",
       keywords: [
         "Creador de Tokens Solana",
         "Crear Token SPL",
@@ -85,9 +86,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     },
     ru: {
       title:
-        "Создать Токен Solana — Генератор SPL и Token-2022 и Запуск Мемкоинов Без Кода",
+        "Создать Токен Solana Без Кода — SPL и Token-2022 (Тест Devnet Бесплатно)",
       description:
-        "Создавайте токены SPL и Token-2022 в сети Solana без программирования за 60 секунд от 0.10 SOL. Защита RugCheck 100/100, Vanity Mint, пулы ликвидности Raydium CPMM, блокировка токенов Vesting, Solana Blinks и 30% партнерская программа.",
+        "Выпустите токен SPL или Token-2022 в Solana за 60 секунд от 0.10 SOL или протестируйте бесплатно в Devnet. RugCheck 100/100, пулы Raydium CPMM, блокировка LP и 30% реферальных ончейн.",
       keywords: [
         "Создать токен Solana",
         "Генератор SPL токенов",
@@ -98,9 +99,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     },
     zh: {
       title:
-        "Solana 代币生成器 — 无代码创建 SPL 与 Token-2022 代币及发射 Memecoin",
+        "Solana 无代码发币工具 — 创建 SPL 与 Token-2022 代币 (Devnet 免费测试)",
       description:
-        "Solana 无代码发币平台。仅需 0.10 SOL 起，60 秒内创建 SPL 或 Token-2022 代币，支持 RugCheck 100/100 安全评分、Vanity Mint 靓号地址、Raydium CPMM 流动性池、链上锁仓 Vesting、Solana Blinks 与 30% 链上返佣。",
+        "低至 0.10 SOL、60 秒内无代码创建 Solana SPL 或 Token-2022 代币（支持 Devnet 免费测试）。含 RugCheck 100/100、Raydium CPMM 流动性池、LP 锁仓与 30% 链上返佣。",
       keywords: [
         "Solana 一键发币",
         "Solana 代币生成器",
@@ -112,9 +113,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     },
     "pt-BR": {
       title:
-        "Criador de Token Solana — Criar Token SPL, Token-2022 e Lançar Memecoin Sem Código",
+        "Criador de Token Solana — SPL e Token-2022 Sem Código (Devnet Grátis)",
       description:
-        "Crie Token SPL e Token-2022 na Solana sem programar em menos de 60 segundos a partir de 0.10 SOL. Blindagem 100/100 no RugCheck, Vanity Mint, Pool Raydium CPMM, Cofre de Vesting verificável, Solana Blinks e 30% de afiliados on-chain.",
+        "Crie seu token SPL ou Token-2022 na Solana em 60s a partir de 0.10 SOL ou teste grátis na Devnet. RugCheck 100/100, Pool Raydium CPMM, Burn & Earn (LP Lock), Vesting e 30% de afiliados.",
       keywords: [
         "Criador de Token Solana",
         "Criar Token SPL Solana",
@@ -181,9 +182,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
   },
   "/volume-bot": {
     en: {
-      title: "Solana Volume & Maker Booster Bot — Non-Custodial DexScreener Trending Bot",
+      title: "Solana Volume & Maker Bot — Non-Custodial From 0.05 SOL",
       description:
-        "Boost unique on-chain makers (100, 300, or 750 makers) and organic trading volume on DexScreener with our 100% non-custodial browser Volume Bot. Mandatory JSON key backup and automatic 100% SOL sweep back to your main wallet.",
+        "Run 100, 300, or 750 on-chain makers and organic round-trip swaps on Raydium & Jupiter directly from your browser. 100% non-custodial with automatic SOL & rent sweep back to your wallet.",
       keywords: [
         "solana volume bot",
         "dexscreener maker booster solana",
@@ -193,9 +194,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     es: {
-      title: "Bot de Volumen y Makers en Solana — Impulso No Custodial para DexScreener",
+      title: "Bot de Volumen y Makers Solana — No Custodial Desde 0.05 SOL",
       description:
-        "Genera de 100 a 750 makers únicos on-chain y volumen orgánico en DexScreener con nuestro Volume Bot 100% no custodial en el navegador. Respaldo JSON de llaves y barrido automático de SOL a tu billetera principal.",
+        "Ejecuta 100, 300 o 750 makers on-chain y swaps orgánicos en Raydium y Jupiter desde tu navegador. 100% no custodial con respaldo JSON y retorno automático de todo el SOL a tu billetera.",
       keywords: [
         "bot de volumen solana",
         "aumentar makers dexscreener solana",
@@ -203,9 +204,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     ru: {
-      title: "Бот Объема и Мейкеров Solana — Некастодиальный Бустер для Трендов DexScreener",
+      title: "Бот Объема и Мейкеров Solana — Некастодиально от 0.05 SOL",
       description:
-        "Увеличьте количество уникальных ончейн-мейкеров (100, 300 или 750) и органический объем торгов на DexScreener с помощью 100% некастодиального браузерного бота с автовозвратом всего SOL.",
+        "Создавайте 100, 300 или 750 ончейн-мейкеров и органические свопы на Raydium и Jupiter прямо в браузере. 100% некастодиально с автовозвратом всего SOL на ваш кошелек.",
       keywords: [
         "бот объема solana",
         "накрутка мейкеров dexscreener",
@@ -213,9 +214,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     zh: {
-      title: "Solana 交易量与独立地址机器人 — 100% 非托管 DexScreener 热门助推器",
+      title: "Solana 交易量与 Maker 机器人 — 100% 非托管低至 0.05 SOL",
       description:
-        "使用 100% 浏览器端非托管的 Solana 市值与 Maker 助推器生成 100、300 或 750 个链上独立交易地址与真实交易量。支持强制私钥 JSON 备份及一键归集全部剩余 SOL。",
+        "直接在浏览器内通过 Raydium 与 Jupiter 运行 100/300/750 个独立地址交易，非托管 JSON 密钥备份，并一键回收全部剩余 SOL 与账户租金。",
       keywords: [
         "Solana 刷量机器人",
         "DexScreener 独立地址助推",
@@ -223,9 +224,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     "pt-BR": {
-      title: "Bot de Volume & Makers na Solana — Impulsionador Não-Custodial para DexScreener",
+      title: "Bot de Volume & Makers Solana — Não-Custodial Desde 0.05 SOL",
       description:
-        "Gere 100, 300 ou 750 makers únicos on-chain e volume orgânico no DexScreener com nosso Volume Bot 100% não-custodial no navegador. Backup obrigatório de chaves .JSON e Sweep automático de todo o SOL de volta para sua carteira.",
+        "Execute 100, 300 ou 750 makers on-chain e swaps na Raydium e Jupiter direto do navegador. 100% não-custodial com backup JSON e sweep automático de todo o SOL para sua carteira.",
       keywords: [
         "bot de volume solana",
         "aumentar makers dexscreener",
@@ -448,9 +449,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
   },
   "/dashboard": {
     en: {
-      title: "Solana Token Security Dashboard — Revoke Mint & Freeze Authority + Claim Tax Fees",
+      title: "Revoke Solana Mint & Freeze Authority — 100/100 RugCheck (0.07 SOL)",
       description:
-        "Inspect and permanently revoke Mint Authority and Freeze Authority on Solana SPL & Token-2022 tokens (0.07 SOL) for a 100/100 RugCheck score, or claim withheld Token-2022 transfer fees (0.05 SOL).",
+        "Revoke Mint Authority, Freeze Authority & Update Authority on SPL and Token-2022 tokens in 1 click (0.07 SOL), or claim withheld Token-2022 transfer tax fees (0.05 SOL).",
       keywords: [
         "revoke mint authority solana",
         "revoke freeze authority solana",
@@ -459,9 +460,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     es: {
-      title: "Panel de Seguridad Solana — Revocar Mint y Freeze Authority + Reclamar Tasas",
+      title: "Revocar Mint y Freeze Authority Solana — RugCheck 100/100 (0.07 SOL)",
       description:
-        "Inspecciona y revoca permanentemente Mint y Freeze Authority en tokens SPL y Token-2022 (0.07 SOL) para lograr 100/100 en RugCheck, o reclama comisiones retenidas de Token-2022 (0.05 SOL).",
+        "Revoca permanentemente Mint y Freeze Authority en tokens SPL y Token-2022 en 1 clic (0.07 SOL) o reclama comisiones retenidas de Token-2022 (0.05 SOL).",
       keywords: [
         "revocar mint authority solana",
         "revocar freeze authority solana",
@@ -469,9 +470,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     ru: {
-      title: "Панель Безопасности Токенов Solana — Отзыв Права Минта и Заморозки + Сбор Налогов",
+      title: "Отозвать Mint и Freeze Authority Solana — RugCheck 100/100 (0.07 SOL)",
       description:
-        "Проверяйте и навсегда отзывайте Mint Authority и Freeze Authority для токенов SPL и Token-2022 (0.07 SOL) для рейтинга 100/100 в RugCheck или собирайте комиссии Token-2022 (0.05 SOL).",
+        "Навсегда отзовите права Mint и Freeze для токенов SPL и Token-2022 в 1 клик (0.07 SOL) или соберите комиссии за переводы Token-2022 (0.05 SOL).",
       keywords: [
         "отозвать mint authority solana",
         "отозвать freeze authority solana",
@@ -479,9 +480,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     zh: {
-      title: "Solana 代币安全面板 — 撤销铸造与冻结权限 + 提取 Token-2022 税费",
+      title: "撤销 Solana 增发与冻结权限 — RugCheck 100/100 评分 (0.07 SOL)",
       description:
-        "检查并永久撤销 Solana SPL 与 Token-2022 代币的铸造权限与冻结权限（0.07 SOL）以获得 RugCheck 100/100 评分，或提取 Token-2022 预扣转账税（0.05 SOL）。",
+        "一键永久丢弃 SPL 与 Token-2022 的 Mint 及 Freeze 权限（0.07 SOL），实现 RugCheck 100/100 满分，或提取 Token-2022 预扣转账税费（0.05 SOL）。",
       keywords: [
         "撤销 Solana 铸造权限",
         "丢弃冻结权限 Solana",
@@ -489,9 +490,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     "pt-BR": {
-      title: "Painel de Segurança Solana — Revogar Mint & Freeze Authority + Resgatar Taxas",
+      title: "Revogar Mint e Freeze Authority Solana — RugCheck 100/100 (0.07 SOL)",
       description:
-        "Inspecione e revogue permanentemente Mint Authority e Freeze Authority em tokens SPL e Token-2022 (0.07 SOL) para nota 100/100 no RugCheck, ou resgate taxas retidas de Token-2022 (0.05 SOL).",
+        "Revogue permanentemente Mint e Freeze Authority em tokens SPL e Token-2022 em 1 clique (0.07 SOL) ou resgate taxas retidas de Token-2022 (0.05 SOL).",
       keywords: [
         "revogar mint authority solana",
         "revogar freeze authority solana",
@@ -554,9 +555,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
   },
   "/costs": {
     en: {
-      title: "Transparent Solana Token & DeFi Fee Schedule — Modular Pricing From 0.005 SOL",
+      title: "Solana Token Creation Cost & Fee Table — From 0.10 SOL (Free Devnet)",
       description:
-        "Complete on-chain cost breakdown for CreateTokenSolana: 0.10 SOL Base Mint, Jito Multi-Wallet (+0.30 SOL), Volume Bot (0.05–0.25 SOL), Vesting Lock (0.10 SOL), 8% Reclaim Fee, and 30%/70% Affiliate Split.",
+        "Exact on-chain fee schedule: 0.10 SOL Base Mint, 0.07 SOL Raydium CPMM Pool, 0.10 SOL LP Lock / Vesting, 8% Reclaim SOL fee, and 30% instant affiliate commission.",
       keywords: [
         "cost to create solana token",
         "solana liquidity pool cost",
@@ -565,9 +566,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     es: {
-      title: "Tabla Transparente de Costos y Tarifas en Solana — Precios Desde 0.005 SOL",
+      title: "Cuánto Cuesta Crear un Token en Solana — Tarifas Desde 0.10 SOL",
       description:
-        "Consulta todas las tarifas on-chain de CreateTokenSolana: Mint Base 0.10 SOL, Jito Multi-Wallet, Volume Bot, Vesting Lock, Pools de Liquidez (0.07 SOL) y división 30%/70% de afiliados.",
+        "Tabla transparente de costos on-chain: Mint Base 0.10 SOL (gratis en Devnet), Pool Raydium CPMM 0.07 SOL, Vesting Lock 0.10 SOL, 8% Reclaim SOL y 30% para afiliados.",
       keywords: [
         "cuanto cuesta crear un token en solana",
         "precio pool de liquidez raydium",
@@ -575,9 +576,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     ru: {
-      title: "Прозрачная Таблица Комиссий Solana — Создание Токенов от 0.10 SOL",
+      title: "Сколько Стоит Создать Токен в Solana — Тарифы от 0.10 SOL",
       description:
-        "Полный расчет стоимости операций в CreateTokenSolana: базовый минт 0.10 SOL, ревокация прав, вестинг (0.10 SOL), пулы ликвидности Raydium CPMM (0.07 SOL), возврат аренды SOL (8%) и 30% реферальных ончейн.",
+        "Прозрачная таблица комиссий: базовый минт 0.10 SOL (тест в Devnet бесплатно), пул Raydium CPMM 0.07 SOL, вестинг 0.10 SOL, возврат аренды SOL (8%) и 30% реферальных.",
       keywords: [
         "сколько стоит создать токен solana",
         "стоимость пула ликвидности raydium",
@@ -585,9 +586,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     zh: {
-      title: "Solana 透明费用明细表 — 模块化发币低至 0.10 SOL",
+      title: "Solana 发币成本与费用表 — 基础创建仅需 0.10 SOL（Devnet 免费）",
       description:
-        "查看 CreateTokenSolana 完整链上费用表：基础发币 0.10 SOL、权限撤销、代币锁仓 Vesting（0.10 SOL）、Raydium CPMM 流动性池（0.07 SOL）、SOL 租金回收（8%）以及 30%/70% 推广自动分账明细。",
+        "透明链上报价：基础发币 0.10 SOL、Raydium CPMM 建池 0.07 SOL、代币锁仓 0.10 SOL、租金回收 8% 平台费与 30% 链上返佣。",
       keywords: [
         "Solana 发币成本",
         "创建 Solana 代币多少钱",
@@ -595,9 +596,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     "pt-BR": {
-      title: "Tabela Transparente de Custos e Taxas na Solana — Criação Modular a Partir de 0.10 SOL",
+      title: "Quanto Custa Criar um Token na Solana — Taxas a Partir de 0.10 SOL",
       description:
-        "Confira a tabela completa de custos on-chain do CreateTokenSolana: Mint Base 0.10 SOL, Revogação de Autoridades, Pool Raydium CPMM (0.07 SOL), Vesting Lock (0.10 SOL), Reclaim SOL (8%) e split atômico de 30% para afiliados.",
+        "Tabela transparente de custos: Mint Base 0.10 SOL (teste grátis na Devnet), Pool Raydium CPMM 0.07 SOL, Vesting Lock 0.10 SOL, Reclaim SOL (8%) e 30% de afiliados.",
       keywords: [
         "quanto custa criar um token na solana",
         "custo pool de liquidez raydium",
@@ -607,9 +608,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
   },
   "/documentacao": {
     en: {
-      title: "Solana Token & Liquidity Pool Documentation — Complete Web3 Creator Guide",
+      title: "How to Create a Solana Token & Raydium Pool (2026 Step-by-Step Guide)",
       description:
-        "Step-by-step technical documentation on launching SPL & Token-2022 tokens, Jito Multi-Wallet Anti-Bubblemaps bundles, Raydium CPMM CPI pools, Solana Blinks, Volume Bot, and Token Vesting.",
+        "Practical guide to launching SPL & Token-2022 tokens in under 60s (free Devnet test included), creating Raydium CPMM pools, locking LP with Burn & Earn, and scoring 100/100 on RugCheck.",
       keywords: [
         "how to create a solana token",
         "how to add liquidity on raydium",
@@ -618,9 +619,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     es: {
-      title: "Documentación Técnica de Tokens y Liquidez en Solana — Guía Completa",
+      title: "Cómo Crear un Token en Solana y Pool en Raydium (Guía 2026)",
       description:
-        "Guía paso a paso para crear tokens SPL y Token-2022, subir metadatos a Arweave/Irys, inicializar pools en Raydium CPMM, configurar Solana Blinks, Volume Bot y obtener 100/100 en RugCheck.",
+        "Guía práctica para lanzar tokens SPL y Token-2022 en 60s (prueba gratis en Devnet), abrir pools en Raydium CPMM, bloquear liquidez con Burn & Earn y lograr 100/100 en RugCheck.",
       keywords: [
         "como crear un token en solana paso a paso",
         "guia liquidez raydium solana",
@@ -628,9 +629,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     ru: {
-      title: "Документация по Созданию Токенов и Пулов Ликвидности Solana — Полное Руководство",
+      title: "Как Создать Токен в Solana и Пул Raydium — Пошаговый Гайд 2026",
       description:
-        "Пошаговое техническое руководство по выпуску токенов SPL и Token-2022, загрузке метаданных в Arweave/Irys, созданию пулов Raydium CPMM, настройке Solana Blinks, Volume Bot и вестинга.",
+        "Подробная инструкция: выпуск SPL и Token-2022 за 60 секунд (бесплатно в Devnet), запуск пула Raydium CPMM, блокировка LP (Burn & Earn) и оценка 100/100 в RugCheck.",
       keywords: [
         "как создать токен на solana инструкция",
         "руководство по ликвидности raydium",
@@ -638,9 +639,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     zh: {
-      title: "Solana 代币与流动性池技术文档 — Web3 创作者完整指南",
+      title: "如何在 Solana 发币并创建 Raydium 流动性池 — 2026 完整教程",
       description:
-        "从零开始发行 SPL 与 Token-2022 代币、上传 Arweave/Irys 永久元数据、创建 Raydium CPMM 流动性池、配置 Solana Blinks、市值机器人及代币锁仓的完整教程。",
+        "手把手教您在 60 秒内创建 SPL/Token-2022 代币（支持 Devnet 免费试玩）、创建 Raydium CPMM 流动性池、锁仓 LP 并实现 RugCheck 100/100 满分。",
       keywords: [
         "Solana 发币教程",
         "Raydium 加池子教程",
@@ -648,9 +649,9 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       ],
     },
     "pt-BR": {
-      title: "Documentação Técnica de Tokens e Liquidez na Solana — Guia Completo do Criador",
+      title: "Como Criar Token na Solana e Pool na Raydium (Guia Passo a Passo 2026)",
       description:
-        "Guia passo a passo para criar tokens SPL e Token-2022, usar o Jito Multi-Carteira Anti-Bubblemaps, criar pools Raydium CPMM, Solana Blinks, Volume Bot, Vesting e atingir 100/100 no RugCheck.",
+        "Guia completo para lançar tokens SPL e Token-2022 em 60s (teste grátis na Devnet), abrir pool na Raydium CPMM, travar LP com Burn & Earn e atingir 100/100 no RugCheck.",
       keywords: [
         "como criar token na solana passo a passo",
         "como criar pool de liquidez na raydium",

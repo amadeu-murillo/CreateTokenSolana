@@ -12,6 +12,9 @@ const dictionary: TranslationDictionary = {
     manage: "Autoridades",
     affiliates: "Afiliados (30%)",
     docs: "Documentação",
+    reclaim: "Recuperar SOL",
+    vesting: "Vesting de Tokens",
+    volumeBot: "Volume Bot",
   },
   wallet: {
     connect: "Conectar Carteira",
@@ -74,14 +77,20 @@ const dictionary: TranslationDictionary = {
     ],
     ecosystemDesc: {
       liquidityPool:
-        "Crie ou retire liquidez em SOL na Raydium CPMM ou Meteora Dynamic AMM em 1 clique.",
-      burn: "Queime tokens/LP com Certificado PNG oficial e recupere SOL de contas vazias na carteira.",
+        "Crie ou retire liquidez em SOL na Raydium CPMM em 1 clique.",
+      burn: "Trave LP com Burn & Earn da Raydium ou queime tokens com Certificado PNG oficial.",
       airdrop:
         "Distribua tokens para centenas de carteiras com criação automática de conta ATA.",
       manage: "Inspecione o RugCheck Score e revogue autoridades de Mint ou Freeze on-chain.",
       affiliates:
         "Gere seu link exclusivo e receba 30% de comissão em SOL instantaneamente na mesma transação.",
       docs: "Guias passo a passo sobre tokenomics, liquidez, segurança e auditoria RugCheck.",
+      reclaim:
+        "Feche contas SPL e Token-2022 vazias e recupere ~0.00204 SOL de rent por conta (92% líquido).",
+      vesting:
+        "Trave tokens da equipe ou LP em cofre Escrow verificável on-chain com certificado PNG.",
+      volumeBot:
+        "Gere 100–750 makers únicos não-custodiais na Raydium e Jupiter com sweep automático de SOL.",
     },
   },
   form: {

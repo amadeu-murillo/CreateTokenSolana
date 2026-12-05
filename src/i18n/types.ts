@@ -8,6 +8,9 @@ export interface TranslationDictionary {
     manage: string;
     affiliates: string;
     docs: string;
+    reclaim: string;
+    vesting: string;
+    volumeBot: string;
   };
   wallet: {
     connect: string;
@@ -50,6 +53,9 @@ export interface TranslationDictionary {
       manage: string;
       affiliates: string;
       docs: string;
+      reclaim: string;
+      vesting: string;
+      volumeBot: string;
     };
   };
   form: {
