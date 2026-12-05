@@ -1,5 +1,7 @@
 :root {
   --radius: 0.95rem;
+  --font-inter: "Inter";
+  --font-jetbrains-mono: "JetBrains Mono";
 
   /* Vibrant Solana Aurora Brand Tokens */
   --solana-violet: #9945ff;
