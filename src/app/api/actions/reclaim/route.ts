@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
-  ComputeBudgetProgram,
   LAMPORTS_PER_SOL,
   PublicKey,
   TransactionInstruction,
@@ -24,8 +23,9 @@ import {
   SolanaCluster,
 } from "@/lib/constants";
 import { SITE_URL } from "@/lib/seo";
-import { isValidPublicKey, sanitizeErrorMessage } from "@/lib/security";
+import { checkRateLimitAsync, getClientIp, isValidPublicKey, sanitizeErrorMessage } from "@/lib/security";
 import {
+  buildDynamicComputeBudgetInstructions,
   buildServiceFeeInstructions,
   getSolanaConnection,
 } from "@/lib/services/solanaHelpers";
@@ -37,7 +37,7 @@ export async function OPTIONS() {
 }
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
+  const searchParams = (request.nextUrl ?? new URL(request.url)).searchParams;
   const ref = searchParams.get("ref") || "";
   const network = searchParams.get("network") === "devnet" ? "devnet" : "mainnet-beta";
   const queryParts: string[] = [];
@@ -72,6 +72,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request);
+    const rateLimit = await checkRateLimitAsync(`blink-reclaim:${clientIp}`, 30, 60_000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { message: `Rate limit exceeded. Please wait ${rateLimit.retryAfterSeconds}s.` },
+        { status: 429, headers: ACTIONS_CORS_HEADERS }
+      );
+    }
+
     const body = await request.json().catch(() => ({}));
     const accountStr = typeof body?.account === "string" ? body.account.trim() : "";
 
@@ -82,7 +91,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const searchParams = request.nextUrl.searchParams;
+    const searchParams = (request.nextUrl ?? new URL(request.url)).searchParams;
     const ref = searchParams.get("ref");
     const cluster: SolanaCluster =
       searchParams.get("network") === "devnet" ? "devnet" : "mainnet-beta";
@@ -126,13 +135,14 @@ export async function POST(request: NextRequest) {
 
     const batchToClose = emptyAccounts.slice(0, MAX_CLOSE_ACCOUNTS_PER_TX);
 
-    const instructions: TransactionInstruction[] = [
-      ComputeBudgetProgram.setComputeUnitLimit({
-        units: Math.min(400_000, 80_000 + Math.max(1, batchToClose.length) * 12_000),
-      }),
-      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 15_000 }),
-    ];
+    if (batchToClose.length === 0) {
+      return NextResponse.json(
+        { message: "No zero-balance token accounts found in your wallet." },
+        { status: 400, headers: ACTIONS_CORS_HEADERS }
+      );
+    }
 
+    const coreInstructions: TransactionInstruction[] = [];
     let totalReclaimedLamports = 0;
 
     for (const acc of batchToClose) {
@@ -142,7 +152,7 @@ export async function POST(request: NextRequest) {
           : ESTIMATED_ATA_RENT_LAMPORTS;
       totalReclaimedLamports += rentLamports;
 
-      instructions.push(
+      coreInstructions.push(
         createCloseAccountInstruction(
           acc.pubkey,
           userPublicKey,
@@ -154,14 +164,24 @@ export async function POST(request: NextRequest) {
     }
 
     // 8% platform fee (70% Dev / 30% Affiliate) via buildServiceFeeInstructions
-    const serviceFeeLamports =
-      totalReclaimedLamports > 0
-        ? Math.max(1_000, Math.round(totalReclaimedLamports * RECLAIM_SOL_SERVICE_FEE_RATE))
-        : 5_000;
+    const serviceFeeLamports = Math.max(
+      1_000,
+      Math.round(totalReclaimedLamports * RECLAIM_SOL_SERVICE_FEE_RATE)
+    );
 
-    instructions.push(
+    coreInstructions.push(
       ...buildServiceFeeInstructions(userPublicKey, serviceFeeLamports, ref)
     );
+
+    const computeBudgetIxs = await buildDynamicComputeBudgetInstructions({
+      connection,
+      payerKey: userPublicKey,
+      instructions: coreInstructions,
+      defaultUnits: Math.min(400_000, 80_000 + batchToClose.length * 12_000),
+      defaultMicroLamports: 15_000,
+    });
+
+    const instructions: TransactionInstruction[] = [...computeBudgetIxs, ...coreInstructions];
 
     const { blockhash } = await connection.getLatestBlockhash("confirmed");
     const msgV0 = new TransactionMessage({
@@ -181,12 +201,9 @@ export async function POST(request: NextRequest) {
     const responsePayload: ActionPostResponse = {
       type: "transaction",
       transaction: base64Transaction,
-      message:
-        batchToClose.length > 0
-          ? `Closing ${batchToClose.length} empty token account(s) to recover +${netSol.toFixed(
-              5
-            )} SOL net (92% to your wallet).`
-          : "No zero-balance token accounts found in your wallet.",
+      message: `Closing ${batchToClose.length} empty token account(s) to recover +${netSol.toFixed(
+        5
+      )} SOL net (92% to your wallet).`,
     };
 
     return NextResponse.json(responsePayload, {

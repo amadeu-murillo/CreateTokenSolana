@@ -55,7 +55,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       title:
         "Solana Token Creator — Create SPL Token & Launch Solana Memecoin | No Code Token Builder",
       description:
-        "No-code Solana SPL & Token-2022 Token Builder. Launch tokens in under 60 seconds from 0.10 SOL with 100/100 RugCheck security, Vanity Mint Address, Raydium CPMM & Meteora Liquidity Pools, Verified Token Vesting, Solana Blinks, and 30% On-Chain Affiliates.",
+        "No-code Solana SPL & Token-2022 Token Builder. Launch tokens in under 60 seconds from 0.10 SOL with 100/100 RugCheck security, Vanity Mint Address, Raydium CPMM Liquidity Pools, Verified Token Vesting, Solana Blinks, and 30% On-Chain Affiliates.",
       keywords: [
         "Solana Token Creator",
         "Create SPL Token",
@@ -73,7 +73,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       title:
         "Creador de Tokens Solana — Crear Token SPL y Lanzar Memecoin en Solana Sin Código",
       description:
-        "Crea tokens SPL y Token-2022 en Solana sin programar en menos de 60 segundos desde 0.10 SOL. Seguridad RugCheck 100/100, Vanity Mint, pools en Raydium CPMM y Meteora, Vesting verificable, Solana Blinks y 30% de afiliados on-chain.",
+        "Crea tokens SPL y Token-2022 en Solana sin programar en menos de 60 segundos desde 0.10 SOL. Seguridad RugCheck 100/100, Vanity Mint, pools en Raydium CPMM, Vesting verificable, Solana Blinks y 30% de afiliados on-chain.",
       keywords: [
         "Creador de Tokens Solana",
         "Crear Token SPL",
@@ -114,7 +114,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
       title:
         "Criador de Token Solana — Criar Token SPL, Token-2022 e Lançar Memecoin Sem Código",
       description:
-        "Crie Token SPL e Token-2022 na Solana sem programar em menos de 60 segundos a partir de 0.10 SOL. Blindagem 100/100 no RugCheck, Vanity Mint, Pool Raydium CPMM e Meteora, Cofre de Vesting verificável, Solana Blinks e 30% de afiliados on-chain.",
+        "Crie Token SPL e Token-2022 na Solana sem programar em menos de 60 segundos a partir de 0.10 SOL. Blindagem 100/100 no RugCheck, Vanity Mint, Pool Raydium CPMM, Cofre de Vesting verificável, Solana Blinks e 30% de afiliados on-chain.",
       keywords: [
         "Criador de Token Solana",
         "Criar Token SPL Solana",
@@ -237,7 +237,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     en: {
       title: "Solana Token Vesting & LP Lock Vault — Verified On-Chain Escrow & Certificate",
       description:
-        "Lock SPL, Token-2022, or Raydium/Meteora LP tokens in a deterministic on-chain Escrow vault for 0.10 SOL. Recorded immutably via the SPL Memo Program with an exportable Verified On-Chain Token Lock PNG Certificate.",
+        "Lock SPL, Token-2022, or Raydium LP tokens in a deterministic on-chain Escrow vault for 0.10 SOL. Recorded immutably via the SPL Memo Program with an exportable Verified On-Chain Token Lock PNG Certificate.",
       keywords: [
         "solana token vesting",
         "lock lp tokens raydium",
@@ -249,7 +249,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     es: {
       title: "Bóveda de Vesting y Bloqueo de LP en Solana — Escrow Verificable On-Chain",
       description:
-        "Bloquea tokens SPL, Token-2022 o LP de Raydium/Meteora hasta una fecha futura por 0.10 SOL con cuenta Escrow determinística, registro en SPL Memo Program y certificado PNG verificable.",
+        "Bloquea tokens SPL, Token-2022 o LP de Raydium hasta una fecha futura por 0.10 SOL con cuenta Escrow determinística, registro en SPL Memo Program y certificado PNG verificable.",
       keywords: [
         "bloquear tokens solana",
         "vesting tokens solana",
@@ -259,7 +259,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     ru: {
       title: "Вестинг Токенов и Блокировка LP в Solana — Верифицируемый Ончейн-Сейф",
       description:
-        "Заблокируйте токены SPL, Token-2022 или LP-токены Raydium/Meteora до выбранной даты за 0.10 SOL через детерминированный Escrow-счет с записью в SPL Memo Program и PNG-сертификатом.",
+        "Заблокируйте токены SPL, Token-2022 или LP-токены Raydium до выбранной даты за 0.10 SOL через детерминированный Escrow-счет с записью в SPL Memo Program и PNG-сертификатом.",
       keywords: [
         "вестинг токенов solana",
         "заблокировать lp токены raydium",
@@ -269,7 +269,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     zh: {
       title: "Solana 代币锁仓与 LP 流动性锁定金库 — 链上可验证托管与 PNG 证书",
       description:
-        "仅需 0.10 SOL 即可将 SPL、Token-2022 或 Raydium/Meteora LP 代币锁定在确定性链上托管账户中，通过 SPL Memo Program 记录不可篡改证明并导出链上锁仓 PNG 证书。",
+        "仅需 0.10 SOL 即可将 SPL、Token-2022 或 Raydium LP 代币锁定在确定性链上托管账户中，通过 SPL Memo Program 记录不可篡改证明并导出链上锁仓 PNG 证书。",
       keywords: [
         "Solana 代币锁仓",
         "Raydium LP 锁池证明",
@@ -279,7 +279,7 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
     "pt-BR": {
       title: "Cofre de Token Vesting & LP Lock na Solana — Escrow On-Chain Verificável",
       description:
-        "Tranque tokens SPL, Token-2022 ou LP Tokens da Raydium/Meteora até uma data futura por 0.10 SOL em conta Escrow determinística com registro no SPL Memo Program e Certificado PNG Verificável.",
+        "Tranque tokens SPL, Token-2022 ou LP Tokens da Raydium até uma data futura por 0.10 SOL em conta Escrow determinística com registro no SPL Memo Program e Certificado PNG Verificável.",
       keywords: [
         "trancar tokens solana",
         "token vesting solana",
@@ -290,55 +290,50 @@ export const MULTILINGUAL_ROUTE_SEO: Record<
   },
   "/add-liquidity": {
     en: {
-      title: "Create Solana Liquidity Pool — Official Raydium CPMM CPI & Meteora Dynamic AMM",
+      title: "Create Solana Liquidity Pool — Official Raydium CPMM CPI",
       description:
-        "Initialize an on-chain Solana Liquidity Pool via official Raydium CPMM CPI or Meteora Dynamic AMM for a flat 0.07 SOL fee. Includes automatic WSOL wrapping, Jito Multi-Wallet Anti-Bubblemaps bundler, and LP token minting.",
+        "Initialize an on-chain Solana Liquidity Pool via official Raydium CPMM CPI for a flat 0.07 SOL fee. Includes automatic WSOL wrapping, Jito Multi-Wallet Anti-Bubblemaps bundler, and LP token minting.",
       keywords: [
         "create solana liquidity pool",
         "raydium cpmm pool creator",
-        "meteora dynamic amm pool",
         "add liquidity solana token",
         "withdraw liquidity raydium solana",
       ],
     },
     es: {
-      title: "Crear Pool de Liquidez en Solana — Raydium CPMM y Meteora Dynamic AMM",
+      title: "Crear Pool de Liquidez en Solana — Raydium CPMM Oficial",
       description:
-        "Inicializa tu Pool de Liquidez en Solana con Raydium CPMM o Meteora Dynamic AMM por 0.07 SOL. Envoltura automática de WSOL, protección anti-bots con Jito y retiro de liquidez en SOL.",
+        "Inicializa tu Pool de Liquidez en Solana con Raydium CPMM por 0.07 SOL. Envoltura automática de WSOL, protección anti-bots con Jito y retiro de liquidez en SOL.",
       keywords: [
         "crear pool de liquidez solana",
         "agregar liquidez raydium",
-        "pool meteora solana",
       ],
     },
     ru: {
-      title: "Создать Пул Ликвидности Solana — Raydium CPMM и Meteora Dynamic AMM",
+      title: "Создать Пул Ликвидности Solana — Официальный Raydium CPMM",
       description:
-        "Запустите пул ликвидности в сети Solana на Raydium CPMM или Meteora DAMM за 0.07 SOL с автоматическим WSOL, защитой от снайперов Jito и выводом ликвидности.",
+        "Запустите пул ликвидности в сети Solana на Raydium CPMM за 0.07 SOL с автоматическим WSOL, защитой от снайперов Jito и выводом ликвидности.",
       keywords: [
         "создать пул ликвидности solana",
         "пул ликвидности raydium cpmm",
-        "meteora damm solana",
       ],
     },
     zh: {
-      title: "创建 Solana 流动性池 — Raydium CPMM 与 Meteora Dynamic AMM",
+      title: "创建 Solana 流动性池 — 官方 Raydium CPMM CPI",
       description:
-        "仅需 0.07 SOL 即可在 Raydium CPMM 或 Meteora Dynamic AMM 上创建 Solana 链上流动性池，支持自动包装 WSOL、Jito 防夹保护及一键撤池。",
+        "仅需 0.07 SOL 即可在 Raydium CPMM 上创建 Solana 链上流动性池，支持自动包装 WSOL、Jito 防夹保护及一键撤池。",
       keywords: [
         "创建 Solana 流动性池",
         "Raydium 添加流动性",
-        "Meteora 动态池创建",
       ],
     },
     "pt-BR": {
-      title: "Criar Pool de Liquidez Solana — Raydium CPMM Oficial & Meteora Dynamic AMM",
+      title: "Criar Pool de Liquidez Solana — Raydium CPMM Oficial",
       description:
-        "Crie sua Pool de Liquidez na Solana via CPI oficial do Raydium CPMM ou Meteora Dynamic AMM por 0.07 SOL. Wrapping automático de WSOL, Jito Multi-Carteira Anti-Bubblemaps e retirada de liquidez em SOL.",
+        "Crie sua Pool de Liquidez na Solana via CPI oficial do Raydium CPMM por 0.07 SOL. Wrapping automático de WSOL, Jito Multi-Carteira Anti-Bubblemaps e retirada de liquidez em SOL.",
       keywords: [
         "criar pool de liquidez solana",
         "adicionar liquidez raydium",
-        "pool meteora solana",
         "retirar liquidez solana",
       ],
     },
@@ -801,13 +796,13 @@ export const JSON_LD_STRUCTURED_DATA = {
         priceCurrency: "SOL",
         offerCount: 24,
         description:
-          "Modular on-chain token creation starting at 0.10 SOL base mint fee, Raydium CPMM & Meteora Liquidity Pools, Verified Token Vesting, SOL Rent Recovery, Solana Blinks, and 30% instant on-chain affiliate split.",
+          "Modular on-chain token creation starting at 0.10 SOL base mint fee, Raydium CPMM Liquidity Pools, Verified Token Vesting, SOL Rent Recovery, Solana Blinks, and 30% instant on-chain affiliate split.",
       },
       featureList: [
         "No-code Solana SPL & Token-2022 Token Creator (Transfer Fee, Soulbound, Permanent Delegate)",
         "100/100 RugCheck Authority Management (Revoke Mint, Revoke Freeze, Immutable Metadata)",
         "Client-Side Vanity Mint Address Generator (Web Worker — Private Key Never Leaves Browser)",
-        "Official Raydium CPMM CPI & Meteora Dynamic AMM Liquidity Pool Builder",
+        "Official Raydium CPMM CPI Liquidity Pool Builder",
         "Solana Actions & Blinks for In-Feed X/Twitter Swaps & Rent Recovery",
         "Verified On-Chain Token Vesting & LP Lock Vault with Exportable PNG Certificate",
         "SOL Rent Recovery Tool (Keep 92% Net / 8% Platform Fee)",

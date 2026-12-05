@@ -39,6 +39,30 @@ export interface MemoryCommissionRecord {
   blockTime: number;
 }
 
-export const inMemoryCommissionStore = new Map<string, MemoryCommissionRecord>();
+export interface MemoryAffiliateEventRecord {
+  id: string;
+  affiliateWallet: string;
+  eventType: "click" | "wallet_connect";
+  sessionHash: string;
+  path: string;
+  createdAtMs: number;
+}
+
+const MAX_IN_MEMORY_RECORDS = 5000;
+
+class BoundedMemoryMap<K, V> extends Map<K, V> {
+  override set(key: K, value: V): this {
+    if (!this.has(key) && this.size >= MAX_IN_MEMORY_RECORDS) {
+      const oldestKey = this.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.delete(oldestKey);
+      }
+    }
+    return super.set(key, value);
+  }
+}
+
+export const inMemoryCommissionStore = new BoundedMemoryMap<string, MemoryCommissionRecord>();
+export const inMemoryAffiliateEventsStore = new BoundedMemoryMap<string, MemoryAffiliateEventRecord>();
 
 export { db };

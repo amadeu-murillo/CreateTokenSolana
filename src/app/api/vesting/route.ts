@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { SolanaCluster } from "@/lib/constants";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
   isValidPublicKey,
   sanitizeErrorMessage,
+  vestingRequestSchema,
 } from "@/lib/security";
 import { getSolanaConnection } from "@/lib/services/solanaHelpers";
 import {
@@ -18,6 +19,15 @@ export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    const clientIp = getClientIp(request);
+    const rateLimit = await checkRateLimitAsync(`vesting-get:${clientIp}`, 40, 60_000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { error: `Rate limit exceeded. Try again in ${rateLimit.retryAfterSeconds}s.`, locks: [] },
+        { status: 429 }
+      );
+    }
+
     const searchParams = request.nextUrl.searchParams;
     const mint = (searchParams.get("mint") || "").trim();
     const network: SolanaCluster =
@@ -41,7 +51,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const clientIp = getClientIp(request);
-    const rateLimit = checkRateLimit(`vesting:${clientIp}`, 15, 60_000);
+    const rateLimit = await checkRateLimitAsync(`vesting:${clientIp}`, 15, 60_000);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: `Rate limit exceeded. Try again in ${rateLimit.retryAfterSeconds}s.` },
@@ -49,58 +59,56 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
-    const action = body?.action === "claim" ? "claim" : "lock";
+    const rawBody = await request.json();
+    const parsed = vestingRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid vesting parameters." },
+        { status: 400 }
+      );
+    }
+
     const {
+      action,
       mint,
       amount,
       unlockTimestamp,
       beneficiary,
+      creator,
+      escrowAddress,
       wallet,
       programId,
       affiliate,
       network = "mainnet-beta",
-    } = body || {};
-
-    if (!wallet || !isValidPublicKey(wallet)) {
-      return NextResponse.json(
-        { error: "A valid connected Solana wallet address is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!mint || !isValidPublicKey(mint)) {
-      return NextResponse.json(
-        { error: "A valid token or LP Mint address is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!unlockTimestamp || Number(unlockTimestamp) <= 0) {
-      return NextResponse.json(
-        { error: "A valid unlock timestamp is required." },
-        { status: 400 }
-      );
-    }
+    } = parsed.data;
 
     const targetCluster: SolanaCluster = network === "devnet" ? "devnet" : "mainnet-beta";
 
     if (action === "claim") {
       const claimRes = await claimVestingLockTransaction({
         mint,
-        unlockTimestamp: Number(unlockTimestamp),
+        unlockTimestamp,
         wallet,
         beneficiary,
+        creator,
+        escrowAddress,
         programId,
         network: targetCluster,
       });
       return NextResponse.json(claimRes, { status: 200 });
     }
 
+    if (amount === undefined || amount === null || String(amount).trim() === "") {
+      return NextResponse.json(
+        { error: "A positive token amount is required to create a lock." },
+        { status: 400 }
+      );
+    }
+
     const lockRes = await createVestingLockTransaction({
       mint,
       amount,
-      unlockTimestamp: Number(unlockTimestamp),
+      unlockTimestamp,
       beneficiary,
       wallet,
       programId,

@@ -2,15 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { PublicKey } from "@solana/web3.js";
 import { SolanaCluster } from "@/lib/constants";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
-  isValidPublicKey,
   sanitizeErrorMessage,
+  volumeBotRequestSchema,
 } from "@/lib/security";
 import { getSolanaConnection } from "@/lib/services/solanaHelpers";
 import {
   VOLUME_BOT_PACKAGES,
-  VolumeBotTierId,
   buildVolumeBotActivationTransaction,
 } from "@/lib/services/volumeBotService";
 import { computeSplit } from "@/config/pricing";
@@ -32,7 +31,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   try {
     const clientIp = getClientIp(request);
-    const rateLimit = checkRateLimit(`volume-boost:${clientIp}`, 15, 60_000);
+    const rateLimit = await checkRateLimitAsync(`volume-boost:${clientIp}`, 15, 60_000);
     if (!rateLimit.allowed) {
       return NextResponse.json(
         { error: `Rate limit exceeded. Try again in ${rateLimit.retryAfterSeconds}s.` },
@@ -40,49 +39,25 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const body = await request.json();
+    const rawBody = await request.json();
+    const parsed = volumeBotRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message || "Invalid Volume Booster parameters." },
+        { status: 400 }
+      );
+    }
+
     const {
       wallet,
-      tierId = "starter100",
-      workingCapitalSol = 0.25,
-      subWallets = [],
+      tierId,
+      workingCapitalSol,
+      subWallets,
       affiliate,
       network = "mainnet-beta",
-    }: {
-      wallet?: string;
-      tierId?: VolumeBotTierId;
-      workingCapitalSol?: number;
-      subWallets?: string[];
-      affiliate?: string | null;
-      network?: SolanaCluster;
-    } = body || {};
+    } = parsed.data;
 
-    if (!wallet || !isValidPublicKey(wallet)) {
-      return NextResponse.json(
-        { error: "A valid connected Solana wallet address is required." },
-        { status: 400 }
-      );
-    }
-
-    if (!Array.isArray(subWallets) || subWallets.length === 0) {
-      return NextResponse.json(
-        { error: "At least one generated sub-wallet public key is required." },
-        { status: 400 }
-      );
-    }
-
-    const validSubPubkeys = subWallets
-      .slice(0, 20)
-      .filter((addr) => isValidPublicKey(addr))
-      .map((addr) => new PublicKey(addr));
-
-    if (validSubPubkeys.length === 0) {
-      return NextResponse.json(
-        { error: "Invalid sub-wallet public keys provided." },
-        { status: 400 }
-      );
-    }
-
+    const validSubPubkeys = subWallets.map((addr) => new PublicKey(addr));
     const targetCluster: SolanaCluster = network === "devnet" ? "devnet" : "mainnet-beta";
     const connection = getSolanaConnection(targetCluster);
     const userPublicKey = new PublicKey(wallet);
@@ -91,7 +66,7 @@ export async function POST(request: NextRequest) {
       connection,
       userPublicKey,
       tierId,
-      workingCapitalSol: Math.max(0.02, Number(workingCapitalSol) || 0.25),
+      workingCapitalSol,
       subWalletPubkeys: validSubPubkeys,
       affiliate,
     });

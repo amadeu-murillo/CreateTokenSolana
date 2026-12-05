@@ -5,7 +5,6 @@ import {
   TransactionMessage,
   VersionedTransaction,
   TransactionInstruction,
-  ComputeBudgetProgram,
 } from "@solana/web3.js";
 import {
   getAssociatedTokenAddress,
@@ -19,12 +18,13 @@ import {
 } from "@/lib/constants";
 import {
   airdropRequestSchema,
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
-  isValidPublicKey,
+  sanitizeErrorMessage,
   toRawTokenAmount,
 } from "@/lib/security";
 import {
+  buildDynamicComputeBudgetInstructions,
   buildServiceFeeInstructions,
   getSolanaConnection,
 } from "@/lib/services/solanaHelpers";
@@ -34,7 +34,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: Request) {
   try {
     const clientIp = getClientIp(request);
-    const rateLimit = checkRateLimit(`airdrop:${clientIp}`, 30, 60_000);
+    const rateLimit = await checkRateLimitAsync(`airdrop:${clientIp}`, 30, 60_000);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -60,11 +60,9 @@ export async function POST(request: Request) {
       programId,
       affiliate,
       network = "mainnet-beta",
+      includeSnapshotFee = false,
+      lookupTableAddress,
     } = parsed.data;
-
-    const includeSnapshotFee = Boolean(rawBody?.includeSnapshotFee);
-    const lookupTableAddressStr =
-      typeof rawBody?.lookupTableAddress === "string" ? rawBody.lookupTableAddress.trim() : "";
 
     const connection = getSolanaConnection(network);
     const payerPublicKey = new PublicKey(wallet);
@@ -77,12 +75,7 @@ export async function POST(request: Request) {
       SERVICE_FEE_AIRDROP_LAMPORTS +
       (includeSnapshotFee ? SERVICE_FEE_SNAPSHOT_HOLDERS_LAMPORTS : 0);
 
-    const instructions: TransactionInstruction[] = [
-      ComputeBudgetProgram.setComputeUnitLimit({
-        units: Math.min(1_400_000, 120_000 + 38_000 * recipients.length),
-      }),
-      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 15_000 }),
-      // Mandatory Service Fee per batch routed atomically (70% Dev / 30% Affiliate)
+    const coreInstructions: TransactionInstruction[] = [
       ...buildServiceFeeInstructions(payerPublicKey, totalBatchFeeLamports, affiliate),
     ];
 
@@ -114,7 +107,7 @@ export async function POST(request: Request) {
       const rawTransferAmount = toRawTokenAmount(recipient.amount, mintInfo.decimals);
 
       if (accountInfo === null) {
-        instructions.push(
+        coreInstructions.push(
           createAssociatedTokenAccountIdempotentInstruction(
             payerPublicKey,
             destinationAta,
@@ -125,7 +118,7 @@ export async function POST(request: Request) {
         );
       }
 
-      instructions.push(
+      coreInstructions.push(
         createTransferCheckedInstruction(
           sourceTokenAccount,
           mintPublicKey,
@@ -141,10 +134,10 @@ export async function POST(request: Request) {
 
     // Optional Address Lookup Table (ALT) compression support for high-density batches
     const lookupTableAccounts: AddressLookupTableAccount[] = [];
-    if (lookupTableAddressStr && isValidPublicKey(lookupTableAddressStr)) {
+    if (lookupTableAddress) {
       try {
         const altRes = await connection.getAddressLookupTable(
-          new PublicKey(lookupTableAddressStr)
+          new PublicKey(lookupTableAddress)
         );
         if (altRes.value) {
           lookupTableAccounts.push(altRes.value);
@@ -153,6 +146,16 @@ export async function POST(request: Request) {
         // Fallback to standard v0 message if ALT is not found
       }
     }
+
+    const computeBudgetIxs = await buildDynamicComputeBudgetInstructions({
+      connection,
+      payerKey: payerPublicKey,
+      instructions: coreInstructions,
+      defaultUnits: Math.min(1_400_000, 120_000 + 38_000 * recipients.length),
+      defaultMicroLamports: 15_000,
+    });
+
+    const instructions: TransactionInstruction[] = [...computeBudgetIxs, ...coreInstructions];
 
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
 
@@ -175,10 +178,14 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Error in airdrop API:", error);
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : "Internal server error while preparing airdrop batch.";
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: sanitizeErrorMessage(
+          error,
+          "Internal server error while preparing airdrop batch."
+        ),
+      },
+      { status: 500 }
+    );
   }
 }

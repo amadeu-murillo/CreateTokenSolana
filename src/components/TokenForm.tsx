@@ -18,9 +18,6 @@ import {
   MODULAR_FEE_TRANSFER_FEE_EXT_SOL,
   MODULAR_FEE_SOULBOUND_EXT_SOL,
   MODULAR_FEE_PERMANENT_DELEGATE_EXT_SOL,
-  MODULAR_FEE_VANITY_MINT_SOL,
-  MODULAR_FEE_JITO_BUNDLE_SOL,
-  MODULAR_FEE_JITO_MULTI_WALLET_SOL,
   calculateModularTokenCreationFee,
 } from "@/lib/constants";
 import {
@@ -38,6 +35,8 @@ import Notification from "@/components/ui/Notification";
 import TransactionStatusStepper from "@/components/TransactionStatusStepper";
 import styles from "@/components/TokenForm.module.css";
 import TokenPreview from "@/components/TokenPreview";
+import VanityMintPanel from "@/components/token-form/VanityMintPanel";
+import JitoBundlePanel from "@/components/token-form/JitoBundlePanel";
 
 const tokenSchema = z.object({
   name: z
@@ -104,7 +103,7 @@ const tokenSchema = z.object({
     .optional(),
 });
 
-type TokenFormData = z.infer<typeof tokenSchema>;
+export type TokenFormData = z.infer<typeof tokenSchema>;
 
 const ProgressBar = ({ progress }: { progress: number }) => (
   <div className={styles.progressBarContainer}>
@@ -795,158 +794,30 @@ export default function TokenForm() {
               </div>
 
               {/* Phase 2: Vanity Mint Address Generator (Web Worker / Non-Blocking) */}
-              <div className={styles.authorityOption} style={{ marginTop: "0.75rem" }}>
-                <div className={styles.authorityText}>
-                  <Label htmlFor="vanityMintToggle">
-                    ✨ Endereço de Contrato Personalizado (Vanity Mint Address)
-                  </Label>
-                  <p>
-                    1 a 2 caracteres: <strong>Grátis (+0.00 SOL)</strong> · 3 a 4 caracteres:{" "}
-                    <strong>+{MODULAR_FEE_VANITY_MINT_SOL.toFixed(2)} SOL</strong> (gerado localmente via Web Worker).
-                  </p>
-                </div>
-                <label className={styles.switch}>
-                  <input
-                    type="checkbox"
-                    id="vanityMintToggle"
-                    checked={vanityEnabled}
-                    onChange={(e) => {
-                      setVanityEnabled(e.target.checked);
-                      if (!e.target.checked) {
-                        handleStopVanitySearch();
-                      }
-                    }}
-                  />
-                  <span className={styles.slider}></span>
-                </label>
-              </div>
-
-              {vanityEnabled && (
-                <div
-                  className={styles.advancedContent}
-                  style={{
-                    padding: "1rem",
-                    borderRadius: "0.75rem",
-                    border: "1px solid rgba(20, 241, 149, 0.35)",
-                    background: "rgba(9, 9, 11, 0.65)",
-                  }}
-                >
-                  <div className={styles.fieldGrid}>
-                    <div className={styles.field}>
-                      <Label>Posição dos Caracteres</Label>
-                      <div className={styles.segmentedControl}>
-                        <button
-                          type="button"
-                          className={vanityMode === "prefix" ? styles.active : ""}
-                          onClick={() => setVanityMode("prefix")}
-                        >
-                          Começa com (Prefix)
-                        </button>
-                        <button
-                          type="button"
-                          className={vanityMode === "suffix" ? styles.active : ""}
-                          onClick={() => setVanityMode("suffix")}
-                        >
-                          Termina com (Suffix)
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className={styles.field}>
-                      <Label htmlFor="vanityPattern">
-                        Caracteres Base58 (1–2 Grátis | 3–4: +0.05 SOL)
-                      </Label>
-                      <Input
-                        id="vanityPattern"
-                        placeholder="Ex: sol, pump, ai"
-                        maxLength={4}
-                        value={vanityPattern}
-                        onChange={(e) => {
-                          setVanityPattern(e.target.value);
-                          setVanityFound(null);
-                        }}
-                      />
-                    </div>
-                  </div>
-
-                  {!vanityValidation.valid && (
-                    <p className={styles.error} style={{ marginTop: "0.4rem" }}>
-                      ⚠️ {vanityValidation.error}
-                    </p>
-                  )}
-
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      flexWrap: "wrap",
-                      gap: "0.75rem",
-                      marginTop: "0.75rem",
-                    }}
-                  >
-                    <label
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "0.45rem",
-                        fontSize: "0.82rem",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={vanityCaseSensitive}
-                        onChange={(e) => setVanityCaseSensitive(e.target.checked)}
-                      />
-                      <span>Diferenciar Maiúsculas/Minúsculas (Case-Sensitive)</span>
-                    </label>
-
-                    <div style={{ display: "flex", gap: "0.5rem" }}>
-                      {vanitySearching ? (
-                        <Button type="button" className="secondary" onClick={handleStopVanitySearch}>
-                          ⏹ Parar Busca
-                        </Button>
-                      ) : (
-                        <Button
-                          type="button"
-                          onClick={handleStartVanitySearch}
-                          disabled={!vanityPattern.trim() || !vanityValidation.valid}
-                        >
-                          🔍 Gerar Endereço Vanity
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
-                  {vanityStats && vanitySearching && (
-                    <p className={styles.fieldDescription} style={{ marginTop: "0.55rem" }}>
-                      ⚡ Testados: <strong>{vanityStats.tested.toLocaleString()}</strong> chaves · Velocidade:{" "}
-                      <strong>{vanityStats.keysPerSecond.toLocaleString()} chaves/s</strong> · Tempo est.: ~
-                      {vanityStats.estimatedSeconds}s
-                    </p>
-                  )}
-
-                  {vanityFound && (
-                    <div
-                      style={{
-                        marginTop: "0.65rem",
-                        padding: "0.6rem 0.85rem",
-                        borderRadius: "0.5rem",
-                        background: "rgba(20, 241, 149, 0.14)",
-                        border: "1px solid rgba(20, 241, 149, 0.45)",
-                        color: "#14f195",
-                        fontSize: "0.8rem",
-                        fontFamily: "monospace",
-                        wordBreak: "break-all",
-                      }}
-                    >
-                      ✓ Vanity Mint Encontrado ({vanityFound.charLength <= 2 ? "Grátis" : "+0.05 SOL"}):{" "}
-                      <strong>{vanityFound.publicKey}</strong>
-                    </div>
-                  )}
-                </div>
-              )}
+              <VanityMintPanel
+                vanityEnabled={vanityEnabled}
+                onToggleVanity={(enabled) => {
+                  setVanityEnabled(enabled);
+                  if (!enabled) {
+                    handleStopVanitySearch();
+                  }
+                }}
+                vanityMode={vanityMode}
+                onChangeMode={setVanityMode}
+                vanityPattern={vanityPattern}
+                onChangePattern={(pattern) => {
+                  setVanityPattern(pattern);
+                  setVanityFound(null);
+                }}
+                vanityCaseSensitive={vanityCaseSensitive}
+                onChangeCaseSensitive={setVanityCaseSensitive}
+                vanitySearching={vanitySearching}
+                vanityValidation={vanityValidation}
+                vanityStats={vanityStats}
+                vanityFound={vanityFound}
+                onStartSearch={handleStartVanitySearch}
+                onStopSearch={handleStopVanitySearch}
+              />
             </section>
           )}
 
@@ -1394,270 +1265,17 @@ export default function TokenForm() {
                   </div>
 
                   {/* Phase 2 & 3: Jito Atomic Bundle (Single or Multi-Wallet Anti-Bubblemaps) */}
-                  <div className={styles.authorityOption}>
-                    <div className={styles.authorityText}>
-                      <Label htmlFor="jitoBundleToggle">
-                        ⚡ Lançamento Blindado Anti-Sniper (Jito Atomic Bundle: Mint + Pool + 1ª Compra) (+
-                        {watchedFields.jitoBundle?.isMultiWalletBundle
-                          ? MODULAR_FEE_JITO_MULTI_WALLET_SOL.toFixed(2)
-                          : MODULAR_FEE_JITO_BUNDLE_SOL.toFixed(2)}{" "}
-                        SOL)
-                      </Label>
-                      <p>
-                        Executa Mint + Pool de Liquidez Raydium CPMM + Compra no Bloco Zero via Jito Block Engine para impedir front-running de bots MEV.
-                      </p>
-                    </div>
-                    <Controller
-                      name="jitoBundle.enabled"
-                      control={control}
-                      render={({ field }) => (
-                        <label className={styles.switch}>
-                          <input
-                            type="checkbox"
-                            id="jitoBundleToggle"
-                            checked={Boolean(field.value)}
-                            onChange={(e) => field.onChange(e.target.checked)}
-                          />
-                          <span className={styles.slider}></span>
-                        </label>
-                      )}
-                    />
-                  </div>
+                  <JitoBundlePanel
+                    control={control}
+                    enabled={Boolean(watchedFields.jitoBundle?.enabled)}
+                    isMultiWallet={Boolean(watchedFields.jitoBundle?.isMultiWalletBundle)}
+                    multiWalletCount={multiWalletCount}
+                    onChangeMultiWalletCount={setMultiWalletCount}
+                    buyerWallets={buyerWallets}
+                    buyerKeysDownloaded={buyerKeysDownloaded}
+                    onDownloadBuyerWalletsJson={handleDownloadBuyerWalletsJson}
+                  />
                 </div>
-
-                {watchedFields.jitoBundle?.enabled && (
-                  <div
-                    className={styles.advancedContent}
-                    style={{
-                      marginTop: "0.85rem",
-                      padding: "1rem",
-                      borderRadius: "0.75rem",
-                      border: "1px solid rgba(153, 69, 255, 0.45)",
-                      background: "rgba(153, 69, 255, 0.08)",
-                    }}
-                  >
-                    <div className={styles.fieldGrid}>
-                      <div className={styles.field}>
-                        <Label htmlFor="jitoLiquiditySol">Liquidez Inicial no Pool (SOL)</Label>
-                        <Controller
-                          name="jitoBundle.liquiditySol"
-                          control={control}
-                          render={({ field }) => (
-                            <Input
-                              id="jitoLiquiditySol"
-                              type="number"
-                              step="0.1"
-                              min={0.05}
-                              {...field}
-                              onChange={(e) => field.onChange(Number(e.target.value) || 0.5)}
-                            />
-                          )}
-                        />
-                      </div>
-
-                      <div className={styles.field}>
-                        <Label htmlFor="jitoPoolSupplyPercent">% do Supply para o Pool</Label>
-                        <Controller
-                          name="jitoBundle.poolSupplyPercent"
-                          control={control}
-                          render={({ field }) => (
-                            <Input
-                              id="jitoPoolSupplyPercent"
-                              type="number"
-                              min={10}
-                              max={100}
-                              {...field}
-                              onChange={(e) => field.onChange(Number(e.target.value) || 80)}
-                            />
-                          )}
-                        />
-                      </div>
-
-                      <div className={styles.field}>
-                        <Label htmlFor="jitoFirstBuySol">Compra Total no Bloco Zero (SOL)</Label>
-                        <Controller
-                          name="jitoBundle.firstBuySol"
-                          control={control}
-                          render={({ field }) => (
-                            <Input
-                              id="jitoFirstBuySol"
-                              type="number"
-                              step="0.05"
-                              min={0}
-                              {...field}
-                              onChange={(e) => field.onChange(Number(e.target.value) || 0)}
-                            />
-                          )}
-                        />
-                      </div>
-
-                      <div className={styles.field}>
-                        <Label htmlFor="jitoTipSol">Gorjeta Validador Jito (0.001–0.01 SOL)</Label>
-                        <Controller
-                          name="jitoBundle.jitoTipSol"
-                          control={control}
-                          render={() => (
-                            <Controller
-                              name="jitoBundle.jitoTipSol"
-                              control={control}
-                              render={({ field }) => (
-                                <Input
-                                  id="jitoTipSol"
-                                  type="number"
-                                  step="0.001"
-                                  min={0.001}
-                                  max={0.01}
-                                  {...field}
-                                  onChange={(e) => field.onChange(Number(e.target.value) || 0.002)}
-                                />
-                              )}
-                            />
-                          )}
-                        />
-                      </div>
-                    </div>
-
-                    {/* Phase 2: Multi-Wallet Anti-Bubblemaps Buy Toggle (4-8 Wallets) */}
-                    <div
-                      style={{
-                        marginTop: "0.9rem",
-                        padding: "0.85rem",
-                        borderRadius: "0.65rem",
-                        background: "rgba(9, 9, 11, 0.72)",
-                        border: "1px solid rgba(20, 241, 149, 0.4)",
-                      }}
-                    >
-                      <div
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          alignItems: "center",
-                          gap: "0.75rem",
-                          flexWrap: "wrap",
-                        }}
-                      >
-                        <div>
-                          <strong style={{ fontSize: "0.86rem", color: "#14f195" }}>
-                            🛡️ Multi-Wallet Anti-Bubblemaps Buy (4–8 Wallets) (+
-                            {MODULAR_FEE_JITO_MULTI_WALLET_SOL.toFixed(2)} SOL)
-                          </strong>
-                          <p
-                            style={{
-                              fontSize: "0.76rem",
-                              color: "hsl(var(--muted-foreground))",
-                              marginTop: "0.15rem",
-                            }}
-                          >
-                            Distribui a compra do Bloco Zero em 4 a 8 sub-carteiras independentes via{" "}
-                            <code>swapBaseInput</code> oficial do Raydium CPMM.
-                          </p>
-                        </div>
-                        <Controller
-                          name="jitoBundle.isMultiWalletBundle"
-                          control={control}
-                          render={({ field }) => (
-                            <label className={styles.switch}>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(field.value)}
-                                onChange={(e) => field.onChange(e.target.checked)}
-                              />
-                              <span className={styles.slider}></span>
-                            </label>
-                          )}
-                        />
-                      </div>
-
-                      {watchedFields.jitoBundle?.isMultiWalletBundle && (
-                        <div style={{ marginTop: "0.75rem" }}>
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              justifyContent: "space-between",
-                              flexWrap: "wrap",
-                              gap: "0.75rem",
-                            }}
-                          >
-                            <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                              <span style={{ fontSize: "0.78rem" }}>Sub-Carteiras:</span>
-                              {[4, 6, 8].map((cnt) => (
-                                <button
-                                  key={cnt}
-                                  type="button"
-                                  onClick={() => setMultiWalletCount(cnt)}
-                                  style={{
-                                    padding: "0.28rem 0.65rem",
-                                    borderRadius: "0.45rem",
-                                    fontSize: "0.76rem",
-                                    fontWeight: 700,
-                                    border:
-                                      multiWalletCount === cnt
-                                        ? "1px solid #14f195"
-                                        : "1px solid rgba(255,255,255,0.2)",
-                                    background:
-                                      multiWalletCount === cnt
-                                        ? "rgba(20, 241, 149, 0.18)"
-                                        : "transparent",
-                                    color: multiWalletCount === cnt ? "#14f195" : "#e2e8f0",
-                                    cursor: "pointer",
-                                  }}
-                                >
-                                  {cnt} Wallets
-                                </button>
-                              ))}
-                            </div>
-
-                            <Button
-                              type="button"
-                              onClick={handleDownloadBuyerWalletsJson}
-                              style={{
-                                background: buyerKeysDownloaded
-                                  ? "rgba(20, 241, 149, 0.2)"
-                                  : "linear-gradient(135deg, #14f195 0%, #00d1ff 100%)",
-                                color: buyerKeysDownloaded ? "#14f195" : "#09090b",
-                                fontWeight: 800,
-                                fontSize: "0.78rem",
-                              }}
-                            >
-                              {buyerKeysDownloaded
-                                ? "✓ Chaves Compradoras Baixadas (.JSON)"
-                                : "⬇️ Baixar Chaves das Carteiras Compradoras (.JSON)"}
-                            </Button>
-                          </div>
-
-                          <div
-                            style={{
-                              marginTop: "0.6rem",
-                              display: "grid",
-                              gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                              gap: "0.4rem",
-                              fontSize: "0.74rem",
-                              fontFamily: "monospace",
-                            }}
-                          >
-                            {buyerWallets.map((w) => (
-                              <div
-                                key={w.publicKey}
-                                style={{
-                                  padding: "0.35rem 0.55rem",
-                                  borderRadius: "0.4rem",
-                                  background: "rgba(255,255,255,0.04)",
-                                  border: "1px solid rgba(255,255,255,0.1)",
-                                }}
-                              >
-                                #{w.index}: {w.publicKey.slice(0, 5)}...{w.publicKey.slice(-4)} →{" "}
-                                <strong style={{ color: "#14f195" }}>
-                                  {w.buyAmountSol.toFixed(3)} SOL
-                                </strong>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
               </div>
             </section>
           )}

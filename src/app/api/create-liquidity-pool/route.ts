@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createLiquidityPoolTransaction } from "@/lib/services/liquidityPoolService";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   createLiquidityPoolRequestSchema,
   getClientIp,
   sanitizeErrorMessage,
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 export async function POST(request: NextRequest) {
   try {
     const clientIp = getClientIp(request);
-    const rateLimit = checkRateLimit(`create-lp:${clientIp}`, 10, 60_000);
+    const rateLimit = await checkRateLimitAsync(`create-lp:${clientIp}`, 10, 60_000);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(

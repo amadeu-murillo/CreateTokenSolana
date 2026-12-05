@@ -10,15 +10,18 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import {
+  AccountLayout,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
   createCloseAccountInstruction,
   createSyncNativeInstruction,
+  createTransferCheckedInstruction,
   getAssociatedTokenAddress,
+  getMint,
 } from "@solana/spl-token";
 import bs58 from "bs58";
-import { PRICING_SOL, computeSplit } from "@/config/pricing";
+import { PRICING_SOL, computeSplit, formatSolAmount } from "@/config/pricing";
 import { SolanaCluster, WSOL_MINT } from "@/lib/constants";
 import { buildServiceFeeInstructions } from "./solanaHelpers";
 import {
@@ -48,7 +51,7 @@ export const VOLUME_BOT_PACKAGES: Record<VolumeBotTierId, VolumeBotPackageConfig
     recommendedWorkingCapitalSol: 0.25,
     labelPt: "Starter — 100 Makers Únicos",
     labelEn: "Starter — 100 Unique Makers",
-    badge: "0.05 SOL Fee",
+    badge: `${formatSolAmount(PRICING_SOL.volumeBotStarter100)} SOL Fee`,
   },
   growth300: {
     id: "growth300",
@@ -58,7 +61,7 @@ export const VOLUME_BOT_PACKAGES: Record<VolumeBotTierId, VolumeBotPackageConfig
     recommendedWorkingCapitalSol: 0.5,
     labelPt: "Growth — 300 Makers Únicos",
     labelEn: "Growth — 300 Unique Makers",
-    badge: "0.12 SOL Fee",
+    badge: `${formatSolAmount(PRICING_SOL.volumeBotGrowth300)} SOL Fee`,
   },
   trending750: {
     id: "trending750",
@@ -68,7 +71,7 @@ export const VOLUME_BOT_PACKAGES: Record<VolumeBotTierId, VolumeBotPackageConfig
     recommendedWorkingCapitalSol: 1.0,
     labelPt: "Trending — 750 Makers (DexScreener Boost)",
     labelEn: "Trending — 750 Makers (DexScreener Boost)",
-    badge: "0.25 SOL Fee",
+    badge: `${formatSolAmount(PRICING_SOL.volumeBotTrending750)} SOL Fee`,
   },
 };
 
@@ -79,9 +82,6 @@ export interface EphemeralVolumeWallet {
   secretKeyArray: number[];
 }
 
-/**
- * Generates N ephemeral Keypairs in the client browser and formats them for JSON backup.
- */
 export function generateVolumeBotSubWallets(count: number): EphemeralVolumeWallet[] {
   const clamped = Math.min(Math.max(Math.round(count) || 5, 1), 20);
   const wallets: EphemeralVolumeWallet[] = [];
@@ -99,10 +99,6 @@ export function generateVolumeBotSubWallets(count: number): EphemeralVolumeWalle
   return wallets;
 }
 
-/**
- * Triggers a browser download of `createtokensol-volume-keys-[timestamp].json`
- * containing all ephemeral sub-wallet private keys in both base58 and numeric array format.
- */
 export function downloadVolumeKeysBackupJson(params: {
   tierId: VolumeBotTierId;
   tokenMint: string;
@@ -145,11 +141,6 @@ export function downloadVolumeKeysBackupJson(params: {
   return filename;
 }
 
-/**
- * Builds the initial activation transaction that:
- * 1. Charges the package fee (0.05, 0.12, or 0.25 SOL) atomically with 70% Dev / 30% Affiliate split via buildServiceFeeInstructions.
- * 2. Distributes the user's SOL working capital across all ephemeral sub-wallets in the same atomic transaction.
- */
 export async function buildVolumeBotActivationTransaction(params: {
   connection: Connection;
   userPublicKey: PublicKey;
@@ -188,11 +179,9 @@ export async function buildVolumeBotActivationTransaction(params: {
       units: Math.min(400_000, 100_000 + subWalletPubkeys.length * 15_000),
     }),
     ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 20_000 }),
-    // Step 1: Atomic 70% Dev / 30% Affiliate split on the package fee
     ...buildServiceFeeInstructions(userPublicKey, feeLamports, affiliate),
   ];
 
-  // Step 2: Distribute working capital across ephemeral sub-wallets
   for (const subPubkey of subWalletPubkeys) {
     instructions.push(
       SystemProgram.transfer({
@@ -221,9 +210,65 @@ export async function buildVolumeBotActivationTransaction(params: {
   };
 }
 
+async function sendAndConfirmSignedV0Tx(
+  connection: Connection,
+  vTx: VersionedTransaction,
+  signer: Keypair
+): Promise<string> {
+  vTx.sign([signer]);
+  const sig = await connection.sendRawTransaction(vTx.serialize(), {
+    skipPreflight: false,
+    maxRetries: 2,
+  });
+  const bh = await connection.getLatestBlockhash("confirmed");
+  await connection.confirmTransaction(
+    {
+      signature: sig,
+      blockhash: bh.blockhash,
+      lastValidBlockHeight: bh.lastValidBlockHeight,
+    },
+    "confirmed"
+  );
+  return sig;
+}
+
+async function computeCpmmMinimumOut(params: {
+  connection: Connection;
+  inputVault: PublicKey;
+  outputVault: PublicKey;
+  amountIn: bigint;
+  slippageBps: number;
+}): Promise<bigint> {
+  try {
+    const [inAcc, outAcc] = await params.connection.getMultipleAccountsInfo(
+      [params.inputVault, params.outputVault],
+      "confirmed"
+    );
+    if (
+      inAcc &&
+      outAcc &&
+      inAcc.data.length >= AccountLayout.span &&
+      outAcc.data.length >= AccountLayout.span
+    ) {
+      const reserveIn = AccountLayout.decode(inAcc.data.subarray(0, AccountLayout.span)).amount;
+      const reserveOut = AccountLayout.decode(outAcc.data.subarray(0, AccountLayout.span)).amount;
+      if (reserveIn > BigInt(0) && reserveOut > BigInt(0)) {
+        const expectedOut = (params.amountIn * reserveOut) / (reserveIn + params.amountIn);
+        const keepBps = BigInt(Math.max(100, 10_000 - params.slippageBps));
+        const minOut = (expectedOut * keepBps) / BigInt(10_000);
+        if (minOut > BigInt(1)) return minOut;
+      }
+    }
+  } catch {
+    // Fallback below if vault read fails
+  }
+  return BigInt(1);
+}
+
 /**
- * Executes a single Maker cycle (micro-buy followed by micro-sell/unwrap) from an ephemeral sub-wallet
- * via Jupiter API v6 on Mainnet-Beta or direct Raydium CPMM swapBaseInput on Devnet/Mainnet.
+ * Executes a round-trip Maker cycle (micro-buy WSOL -> Token followed by micro-sell Token -> WSOL)
+ * from an ephemeral sub-wallet via Jupiter API v6 on Mainnet-Beta or direct Raydium CPMM swapBaseInput,
+ * recycling working capital back to native SOL.
  */
 export async function executeSubWalletMakerCycle(params: {
   connection: Connection;
@@ -232,7 +277,12 @@ export async function executeSubWalletMakerCycle(params: {
   tokenMint: PublicKey;
   tokenProgramId: PublicKey;
   tradeAmountLamports: number;
-}): Promise<{ signature: string; routeUsed: "jupiter-v6" | "raydium-cpmm" }> {
+  slippageBps?: number;
+}): Promise<{
+  signature: string;
+  sellSignature?: string;
+  routeUsed: "jupiter-v6" | "raydium-cpmm";
+}> {
   const {
     connection,
     cluster,
@@ -240,47 +290,89 @@ export async function executeSubWalletMakerCycle(params: {
     tokenMint,
     tokenProgramId,
     tradeAmountLamports,
+    slippageBps = 300,
   } = params;
 
   const safeLamports = Math.max(100_000, Math.round(tradeAmountLamports));
+  const subPubkey = subWalletKeypair.publicKey;
+  const subTokenAta = await getAssociatedTokenAddress(
+    tokenMint,
+    subPubkey,
+    false,
+    tokenProgramId
+  );
 
-  // 1. Try Jupiter v6 swap on Mainnet-Beta first
+  // 1. Try Jupiter v6 round-trip (buy + sell) on Mainnet-Beta
   if (cluster === "mainnet-beta") {
     try {
-      const quoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${WSOL_MINT.toBase58()}&outputMint=${tokenMint.toBase58()}&amount=${safeLamports}&slippageBps=200`;
-      const quoteRes = await fetch(quoteUrl);
-      if (quoteRes.ok) {
-        const quoteResponse = await quoteRes.json();
-        const swapRes = await fetch("https://quote-api.jup.ag/v6/swap", {
+      const buyQuoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${WSOL_MINT.toBase58()}&outputMint=${tokenMint.toBase58()}&amount=${safeLamports}&slippageBps=${slippageBps}`;
+      const buyQuoteRes = await fetch(buyQuoteUrl, { signal: AbortSignal.timeout(8000) });
+      if (buyQuoteRes.ok) {
+        const buyQuote = await buyQuoteRes.json();
+        const buySwapRes = await fetch("https://quote-api.jup.ag/v6/swap", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(8000),
           body: JSON.stringify({
-            quoteResponse,
-            userPublicKey: subWalletKeypair.publicKey.toBase58(),
+            quoteResponse: buyQuote,
+            userPublicKey: subPubkey.toBase58(),
             wrapAndUnwrapSol: true,
             dynamicComputeUnitLimit: true,
           }),
         });
-        if (swapRes.ok) {
-          const swapJson = await swapRes.json();
-          if (swapJson?.swapTransaction) {
-            const txBuf = Buffer.from(swapJson.swapTransaction, "base64");
-            const vTx = VersionedTransaction.deserialize(new Uint8Array(txBuf));
-            vTx.sign([subWalletKeypair]);
-            const sig = await connection.sendRawTransaction(vTx.serialize(), {
-              skipPreflight: false,
-              maxRetries: 2,
-            });
-            const bh = await connection.getLatestBlockhash("confirmed");
-            await connection.confirmTransaction(
-              {
-                signature: sig,
-                blockhash: bh.blockhash,
-                lastValidBlockHeight: bh.lastValidBlockHeight,
-              },
-              "confirmed"
-            );
-            return { signature: sig, routeUsed: "jupiter-v6" };
+
+        if (buySwapRes.ok) {
+          const buySwapJson = await buySwapRes.json();
+          if (buySwapJson?.swapTransaction) {
+            const buyTxBuf = Buffer.from(buySwapJson.swapTransaction, "base64");
+            const buyTx = VersionedTransaction.deserialize(new Uint8Array(buyTxBuf));
+            const buySig = await sendAndConfirmSignedV0Tx(connection, buyTx, subWalletKeypair);
+
+            let sellSignature: string | undefined;
+            try {
+              const tokenAccInfo = await connection.getAccountInfo(subTokenAta, "confirmed");
+              if (tokenAccInfo && tokenAccInfo.data.length >= AccountLayout.span) {
+                const rawTokenBal = AccountLayout.decode(
+                  tokenAccInfo.data.subarray(0, AccountLayout.span)
+                ).amount;
+                if (rawTokenBal > BigInt(0)) {
+                  const sellQuoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${tokenMint.toBase58()}&outputMint=${WSOL_MINT.toBase58()}&amount=${rawTokenBal.toString()}&slippageBps=${slippageBps}`;
+                  const sellQuoteRes = await fetch(sellQuoteUrl, {
+                    signal: AbortSignal.timeout(8000),
+                  });
+                  if (sellQuoteRes.ok) {
+                    const sellQuote = await sellQuoteRes.json();
+                    const sellSwapRes = await fetch("https://quote-api.jup.ag/v6/swap", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      signal: AbortSignal.timeout(8000),
+                      body: JSON.stringify({
+                        quoteResponse: sellQuote,
+                        userPublicKey: subPubkey.toBase58(),
+                        wrapAndUnwrapSol: true,
+                        dynamicComputeUnitLimit: true,
+                      }),
+                    });
+                    if (sellSwapRes.ok) {
+                      const sellSwapJson = await sellSwapRes.json();
+                      if (sellSwapJson?.swapTransaction) {
+                        const sellTxBuf = Buffer.from(sellSwapJson.swapTransaction, "base64");
+                        const sellTx = VersionedTransaction.deserialize(new Uint8Array(sellTxBuf));
+                        sellSignature = await sendAndConfirmSignedV0Tx(
+                          connection,
+                          sellTx,
+                          subWalletKeypair
+                        );
+                      }
+                    }
+                  }
+                }
+              }
+            } catch {
+              // Keep buySig recorded even if sell leg faces transient RPC/quote delay; sweep recovers remaining tokens
+            }
+
+            return { signature: buySig, sellSignature, routeUsed: "jupiter-v6" };
           }
         }
       }
@@ -289,26 +381,27 @@ export async function executeSubWalletMakerCycle(params: {
     }
   }
 
-  // 2. Direct Raydium CPMM micro-buy + micro-sell in a single atomic transaction
+  // 2. Direct Raydium CPMM micro-buy followed by micro-sell + WSOL unwrap
   const pdas = deriveRaydiumCpmmPdas(tokenMint, WSOL_MINT, cluster);
-  const subPubkey = subWalletKeypair.publicKey;
   const subWsolAta = await getAssociatedTokenAddress(
     WSOL_MINT,
     subPubkey,
     false,
     TOKEN_PROGRAM_ID
   );
-  const subTokenAta = await getAssociatedTokenAddress(
-    tokenMint,
-    subPubkey,
-    false,
-    tokenProgramId
-  );
 
   const wsolVault = pdas.isBaseToken0 ? pdas.token1VaultPda : pdas.token0VaultPda;
   const baseVault = pdas.isBaseToken0 ? pdas.token0VaultPda : pdas.token1VaultPda;
 
-  const instructions: TransactionInstruction[] = [
+  const minBuyOut = await computeCpmmMinimumOut({
+    connection,
+    inputVault: wsolVault,
+    outputVault: baseVault,
+    amountIn: BigInt(safeLamports),
+    slippageBps,
+  });
+
+  const buyInstructions: TransactionInstruction[] = [
     ComputeBudgetProgram.setComputeUnitLimit({ units: 380_000 }),
     ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 20_000 }),
     createAssociatedTokenAccountIdempotentInstruction(
@@ -347,40 +440,88 @@ export async function executeSubWalletMakerCycle(params: {
       observationState: pdas.observationStatePda,
       raydiumProgramId: pdas.raydiumProgramId,
       amountIn: BigInt(safeLamports),
-      minimumAmountOut: BigInt(1),
+      minimumAmountOut: minBuyOut,
     }),
   ];
 
-  const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
-  const msgV0 = new TransactionMessage({
-    payerKey: subPubkey,
-    recentBlockhash: blockhash,
-    instructions,
-  }).compileToV0Message();
-
-  const vTx = new VersionedTransaction(msgV0);
-  vTx.sign([subWalletKeypair]);
-
-  const signature = await connection.sendRawTransaction(vTx.serialize(), {
-    skipPreflight: false,
-    maxRetries: 2,
-  });
-
-  await connection.confirmTransaction(
-    {
-      signature,
-      blockhash,
-      lastValidBlockHeight,
-    },
-    "confirmed"
+  const buyBh = await connection.getLatestBlockhash("confirmed");
+  const buyTx = new VersionedTransaction(
+    new TransactionMessage({
+      payerKey: subPubkey,
+      recentBlockhash: buyBh.blockhash,
+      instructions: buyInstructions,
+    }).compileToV0Message()
   );
+  const signature = await sendAndConfirmSignedV0Tx(connection, buyTx, subWalletKeypair);
 
-  return { signature, routeUsed: "raydium-cpmm" };
+  // Sell leg (Token -> WSOL + close WSOL ATA back to SOL)
+  let sellSignature: string | undefined;
+  try {
+    const tokenAccInfo = await connection.getAccountInfo(subTokenAta, "confirmed");
+    if (tokenAccInfo && tokenAccInfo.data.length >= AccountLayout.span) {
+      const rawTokenBal = AccountLayout.decode(
+        tokenAccInfo.data.subarray(0, AccountLayout.span)
+      ).amount;
+      if (rawTokenBal > BigInt(0)) {
+        const minSellOut = await computeCpmmMinimumOut({
+          connection,
+          inputVault: baseVault,
+          outputVault: wsolVault,
+          amountIn: rawTokenBal,
+          slippageBps,
+        });
+
+        const sellInstructions: TransactionInstruction[] = [
+          ComputeBudgetProgram.setComputeUnitLimit({ units: 380_000 }),
+          ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 20_000 }),
+          buildRaydiumCpmmSwapBaseInputInstruction({
+            payer: subPubkey,
+            authority: pdas.authPda,
+            ammConfig: pdas.ammConfigPubkey,
+            poolState: pdas.poolStatePda,
+            inputTokenAccount: subTokenAta,
+            outputTokenAccount: subWsolAta,
+            inputVault: baseVault,
+            outputVault: wsolVault,
+            inputTokenProgram: tokenProgramId,
+            outputTokenProgram: TOKEN_PROGRAM_ID,
+            inputTokenMint: tokenMint,
+            outputTokenMint: WSOL_MINT,
+            observationState: pdas.observationStatePda,
+            raydiumProgramId: pdas.raydiumProgramId,
+            amountIn: rawTokenBal,
+            minimumAmountOut: minSellOut,
+          }),
+          createCloseAccountInstruction(
+            subWsolAta,
+            subPubkey,
+            subPubkey,
+            [],
+            TOKEN_PROGRAM_ID
+          ),
+        ];
+
+        const sellBh = await connection.getLatestBlockhash("confirmed");
+        const sellTx = new VersionedTransaction(
+          new TransactionMessage({
+            payerKey: subPubkey,
+            recentBlockhash: sellBh.blockhash,
+            instructions: sellInstructions,
+          }).compileToV0Message()
+        );
+        sellSignature = await sendAndConfirmSignedV0Tx(connection, sellTx, subWalletKeypair);
+      }
+    }
+  } catch {
+    // Non-fatal; sweepAllSubWalletsToMainWallet recovers remaining tokens and rent
+  }
+
+  return { signature, sellSignature, routeUsed: "raydium-cpmm" };
 }
 
 /**
- * Sweeps all SOL and closes temporary ATAs (recovering ~0.00204 SOL rent per ATA)
- * from all ephemeral sub-wallets back into the user's main wallet.
+ * Sweeps all SOL, transfers any remaining non-zero token balances back to `mainWalletPubkey`,
+ * and closes temporary ATAs (recovering ~0.00204 SOL rent per ATA) with post-confirmation accounting.
  */
 export async function sweepAllSubWalletsToMainWallet(params: {
   connection: Connection;
@@ -391,9 +532,11 @@ export async function sweepAllSubWalletsToMainWallet(params: {
   sweptCount: number;
   totalRecoveredSol: number;
   signatures: string[];
+  errors: string[];
 }> {
   const { connection, mainWalletPubkey, subWallets, onProgress } = params;
   const signatures: string[] = [];
+  const errors: string[] = [];
   let sweptCount = 0;
   let totalRecoveredLamports = 0;
 
@@ -422,47 +565,75 @@ export async function sweepAllSubWalletsToMainWallet(params: {
       ]);
 
       const instructions: TransactionInstruction[] = [];
+      let walletRecoveredLamports = 0;
 
-      // Close any zero-balance or WSOL ATAs owned by the sub-wallet, sending rent directly to mainWalletPubkey
-      for (const acc of splAccs.value) {
-        const info = acc.account.data.parsed?.info;
-        const amountStr = info?.tokenAmount?.amount ?? "0";
-        const mintStr = info?.mint ?? "";
-        if (amountStr === "0" || mintStr === WSOL_MINT.toBase58()) {
-          totalRecoveredLamports += acc.account.lamports;
-          instructions.push(
-            createCloseAccountInstruction(
-              acc.pubkey,
-              mainWalletPubkey,
-              subPubkey,
-              [],
-              TOKEN_PROGRAM_ID
-            )
-          );
+      const processTokenAccounts = async (
+        accounts: typeof splAccs.value,
+        tokenProgramId: PublicKey
+      ) => {
+        for (const acc of accounts) {
+          const info = acc.account.data.parsed?.info;
+          const rawAmount = BigInt(String(info?.tokenAmount?.amount ?? "0"));
+          const decimals = Number(info?.tokenAmount?.decimals ?? 0);
+          const mintStr = String(info?.mint ?? "");
+          const isWsol = mintStr === WSOL_MINT.toBase58();
+
+          if (rawAmount > BigInt(0) && !isWsol && mintStr) {
+            try {
+              const mintPk = new PublicKey(mintStr);
+              const mainDestAta = await getAssociatedTokenAddress(
+                mintPk,
+                mainWalletPubkey,
+                false,
+                tokenProgramId
+              );
+              const mintInfo = await getMint(connection, mintPk, "confirmed", tokenProgramId);
+              instructions.push(
+                createAssociatedTokenAccountIdempotentInstruction(
+                  subPubkey,
+                  mainDestAta,
+                  mainWalletPubkey,
+                  mintPk,
+                  tokenProgramId
+                ),
+                createTransferCheckedInstruction(
+                  acc.pubkey,
+                  mintPk,
+                  mainDestAta,
+                  subPubkey,
+                  rawAmount,
+                  mintInfo.decimals ?? decimals,
+                  [],
+                  tokenProgramId
+                )
+              );
+            } catch {
+              // Skip non-transferable or frozen token accounts; still recover native SOL below
+              continue;
+            }
+          }
+
+          if (rawAmount === BigInt(0) || isWsol || tokenProgramId.equals(TOKEN_PROGRAM_ID)) {
+            walletRecoveredLamports += acc.account.lamports;
+            instructions.push(
+              createCloseAccountInstruction(
+                acc.pubkey,
+                mainWalletPubkey,
+                subPubkey,
+                [],
+                tokenProgramId
+              )
+            );
+          }
         }
-      }
+      };
 
-      for (const acc of t22Accs.value) {
-        const info = acc.account.data.parsed?.info;
-        const amountStr = info?.tokenAmount?.amount ?? "0";
-        if (amountStr === "0") {
-          totalRecoveredLamports += acc.account.lamports;
-          instructions.push(
-            createCloseAccountInstruction(
-              acc.pubkey,
-              mainWalletPubkey,
-              subPubkey,
-              [],
-              TOKEN_2022_PROGRAM_ID
-            )
-          );
-        }
-      }
+      await processTokenAccounts(splAccs.value, TOKEN_PROGRAM_ID);
+      await processTokenAccounts(t22Accs.value, TOKEN_2022_PROGRAM_ID);
 
-      // Leave 5,000 lamports for base signature fee and transfer remaining native SOL to mainWalletPubkey
       const transferableSolLamports = Math.max(0, solBalance - 5_000);
       if (transferableSolLamports > 0) {
-        totalRecoveredLamports += transferableSolLamports;
+        walletRecoveredLamports += transferableSolLamports;
         instructions.push(
           SystemProgram.transfer({
             fromPubkey: subPubkey,
@@ -499,10 +670,14 @@ export async function sweepAllSubWalletsToMainWallet(params: {
         "confirmed"
       );
 
+      // Only count recovered lamports after transaction confirms on-chain
+      totalRecoveredLamports += walletRecoveredLamports;
       signatures.push(sig);
       sweptCount++;
-    } catch {
-      // Continue sweeping remaining sub-wallets even if one has 0 balance
+    } catch (err) {
+      errors.push(
+        `Sub-wallet #${sw.index}: ${err instanceof Error ? err.message : "Sweep failed"}`
+      );
     }
   }
 
@@ -510,5 +685,6 @@ export async function sweepAllSubWalletsToMainWallet(params: {
     sweptCount,
     totalRecoveredSol: Number((totalRecoveredLamports / LAMPORTS_PER_SOL).toFixed(6)),
     signatures,
+    errors,
   };
 }

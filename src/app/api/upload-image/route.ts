@@ -1,7 +1,12 @@
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import { NextResponse } from "next/server";
-import { SolanaCluster } from "@/lib/constants";
-import { checkRateLimit, getClientIp, validateImageBuffer } from "@/lib/security";
+import { MAX_IMAGE_FILE_SIZE_BYTES, SolanaCluster } from "@/lib/constants";
+import {
+  checkRateLimitAsync,
+  getClientIp,
+  sanitizeErrorMessage,
+  validateImageBuffer,
+} from "@/lib/security";
 import { uploadImageToArweave } from "@/lib/services/arweaveService";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +25,7 @@ function getCloudinaryConfig() {
 export async function POST(request: Request) {
   try {
     const clientIp = getClientIp(request);
-    const rateLimit = checkRateLimit(`upload-image:${clientIp}`, 20, 60_000);
+    const rateLimit = await checkRateLimitAsync(`upload-image:${clientIp}`, 20, 60_000);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -37,6 +42,17 @@ export async function POST(request: Request) {
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json({ error: "No image file uploaded." }, { status: 400 });
+    }
+
+    if (file.size === 0) {
+      return NextResponse.json({ error: "Empty image file." }, { status: 400 });
+    }
+
+    if (file.size > MAX_IMAGE_FILE_SIZE_BYTES) {
+      return NextResponse.json(
+        { error: "File exceeds the maximum allowed size of 5 MB." },
+        { status: 413 }
+      );
     }
 
     const bytes = await file.arrayBuffer();
@@ -107,7 +123,9 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Error in /api/upload-image endpoint:", error);
-    const message = error instanceof Error ? error.message : "Failed to upload image.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json(
+      { error: sanitizeErrorMessage(error, "Failed to upload image.") },
+      { status: 500 }
+    );
   }
 }

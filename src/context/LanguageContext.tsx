@@ -186,14 +186,16 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
       try {
         const rawPath = window.location.pathname || "/";
+        const strippedPath =
+          rawPath.replace(/^\/(pt-br|pt|es|ru|zh)(?=\/|$)/i, "") || "/";
         const normalizedPath = (
-          rawPath === "/afiliates" || rawPath === "/afiliados"
+          strippedPath === "/afiliates" || strippedPath === "/afiliados"
             ? "/affiliates"
-            : rawPath === "/docs"
+            : strippedPath === "/docs"
             ? "/documentacao"
-            : rawPath === "/create"
+            : strippedPath === "/create"
             ? "/"
-            : rawPath
+            : strippedPath
         ) as RoutePath;
         const routeSeo = MULTILINGUAL_ROUTE_SEO[normalizedPath]?.[target];
         if (routeSeo) {

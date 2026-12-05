@@ -1,9 +1,6 @@
 import { NextResponse } from "next/server";
-import {
-  DEV_WALLET_ADDRESS_STRING,
-  STANDARD_SERVICE_FEE_SOL,
-  getRpcEndpoint,
-} from "@/lib/constants";
+import { DEV_WALLET_ADDRESS_STRING, STANDARD_SERVICE_FEE_SOL } from "@/lib/constants";
+import { sanitizeErrorMessage } from "@/lib/security";
 import { getSolanaConnection } from "@/lib/services/solanaHelpers";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +17,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
       network: {
         defaultCluster: "mainnet-beta",
-        mainnetRpcConfigured: Boolean(process.env.SOLANA_RPC_URL || process.env.NEXT_PUBLIC_HELIUS_RPC_URL),
+        mainnetRpcConfigured: Boolean(process.env.SOLANA_RPC_URL),
         currentSlot: slot,
         rpcLatencyMs: latencyMs,
       },
@@ -42,8 +39,7 @@ export async function GET() {
       {
         status: "degraded",
         timestamp: new Date().toISOString(),
-        error: error instanceof Error ? error.message : "RPC health check failed.",
-        rpcEndpoint: getRpcEndpoint("mainnet-beta").replace(/api[-_]?key=[^&]+/gi, "api-key=***"),
+        error: sanitizeErrorMessage(error, "RPC health check failed."),
       },
       { status: 503 }
     );

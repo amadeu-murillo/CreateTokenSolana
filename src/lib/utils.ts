@@ -1,5 +1,3 @@
-import { twMerge } from "tailwind-merge";
-
 export type ClassValue =
   | string
   | number
@@ -23,5 +21,5 @@ function flattenClasses(inputs: ClassValue[]): string {
 }
 
 export function cn(...inputs: ClassValue[]): string {
-  return twMerge(flattenClasses(inputs));
+  return flattenClasses(inputs);
 }

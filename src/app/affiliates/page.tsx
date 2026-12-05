@@ -22,7 +22,7 @@ import {
 } from "@/config/pricing";
 import styles from "./Affiliates.module.css";
 
-const AffiliateQrCode = dynamic(() => import("@/components/AffiliateQrCode"), {
+const AffiliateQrCode = dynamic(() => import("@/components/affiliates/AffiliateQrCode"), {
   ssr: false,
   loading: () => <div className={styles.qrSkeleton} aria-hidden="true" />,
 });

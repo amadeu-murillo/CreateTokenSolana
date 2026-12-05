@@ -6,38 +6,13 @@ import {
   Umi,
 } from "@metaplex-foundation/umi";
 import { bundlrUploader } from "@metaplex-foundation/umi-uploader-bundlr";
+import bs58 from "bs58";
 import { SolanaCluster, getRpcEndpoint } from "@/lib/constants";
 
 export const IRYS_NODE_MAINNET = "https://uploader.irys.xyz";
 export const IRYS_NODE_DEVNET = "https://devnet.irys.xyz";
 
-const BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const umiCache = new Map<string, Umi>();
-
-function decodeBase58(input: string): Uint8Array {
-  if (!input) return new Uint8Array(0);
-  const bytes: number[] = [0];
-  for (let i = 0; i < input.length; i++) {
-    const charIndex = BASE58_ALPHABET.indexOf(input[i]);
-    if (charIndex === -1) {
-      throw new Error(`Invalid base58 character: ${input[i]}`);
-    }
-    let carry = charIndex;
-    for (let j = 0; j < bytes.length; j++) {
-      carry += bytes[j] * 58;
-      bytes[j] = carry & 0xff;
-      carry >>= 8;
-    }
-    while (carry > 0) {
-      bytes.push(carry & 0xff);
-      carry >>= 8;
-    }
-  }
-  for (let k = 0; k < input.length && input[k] === "1"; k++) {
-    bytes.push(0);
-  }
-  return new Uint8Array(bytes.reverse());
-}
 
 export function getIrysNodeAddress(cluster: SolanaCluster = "mainnet-beta"): string {
   return cluster === "devnet" ? IRYS_NODE_DEVNET : IRYS_NODE_MAINNET;
@@ -89,7 +64,7 @@ export function getServerArweaveUmi(cluster: SolanaCluster = "mainnet-beta"): Um
   );
 
   if (secretKeyBase58) {
-    const secretKeyBytes = decodeBase58(secretKeyBase58);
+    const secretKeyBytes = bs58.decode(secretKeyBase58);
     const umiKeypair = umi.eddsa.createKeypairFromSecretKey(secretKeyBytes);
     const signer = createSignerFromKeypair(umi, umiKeypair);
     umi.use(signerIdentity(signer));

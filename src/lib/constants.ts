@@ -1,5 +1,4 @@
 import { PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
-import { getCpmmPdaAmmConfigId } from "@raydium-io/raydium-sdk-v2";
 import {
   AFFILIATE_COMMISSION_RATE as PRICING_AFFILIATE_RATE,
   DEFAULT_CREATE_TOKEN_FEE_SOL,
@@ -257,10 +256,10 @@ export const RAYDIUM_CPMM_PROGRAM_ID_DEVNET = new PublicKey(
 export const RAYDIUM_CPMM_LEGACY_PROGRAM_ID_DEVNET = new PublicKey(
   RAYDIUM_CPMM_LEGACY_PROGRAM_ID_DEVNET_STRING
 );
-export const RAYDIUM_CPMM_AMM_CONFIG_DEVNET = getCpmmPdaAmmConfigId(
-  RAYDIUM_CPMM_PROGRAM_ID_DEVNET,
-  0
-).publicKey;
+export const RAYDIUM_CPMM_AMM_CONFIG_DEVNET = PublicKey.findProgramAddressSync(
+  [Buffer.from("amm_config"), Buffer.from([0, 0])],
+  RAYDIUM_CPMM_PROGRAM_ID_DEVNET
+)[0];
 export const RAYDIUM_CPMM_LEGACY_AMM_CONFIG_DEVNET = new PublicKey(
   "9zSzfkYy6awexsHvmggeH36pfVUdDGyCcwmjT3AQPBj6"
 );

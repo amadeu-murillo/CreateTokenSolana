@@ -21,6 +21,7 @@ import {
   SolanaCluster,
   getRpcEndpoint,
 } from "@/lib/constants";
+import { isEligibleAffiliateRef } from "@/lib/affiliateAttribution";
 import { isValidPublicKey } from "@/lib/security";
 
 interface JsonRpcPayload {
@@ -337,6 +338,92 @@ export function buildServiceFeeInstructions(
   }
 
   return instructions;
+}
+
+export interface SafeAffiliateSplitResult {
+  usedAffiliateSplit: boolean;
+  fallbackReason: string | null;
+  instructions: TransactionInstruction[];
+  devWalletLamports: number;
+  affiliateLamports: number;
+}
+
+/**
+ * Resolves affiliate split instructions with an on-chain rent-exemption guard:
+ * if the affiliate account does not exist yet and its 30% share is below rent-exemption,
+ * Solana runtime would reject the transfer; falls back safely to 100% Dev Wallet.
+ */
+export async function resolveSafeAffiliateSplitInstructions(params: {
+  connection: Connection;
+  userPublicKey: PublicKey;
+  totalFeeLamports: number;
+  affiliateAddress?: string | null;
+}): Promise<SafeAffiliateSplitResult> {
+  const { connection, userPublicKey, totalFeeLamports, affiliateAddress } = params;
+
+  if (!isEligibleAffiliateRef(affiliateAddress, userPublicKey.toBase58())) {
+    return {
+      usedAffiliateSplit: false,
+      fallbackReason: "ineligible_or_missing_affiliate",
+      instructions: [
+        SystemProgram.transfer({
+          fromPubkey: userPublicKey,
+          toPubkey: DEV_WALLET_ADDRESS,
+          lamports: totalFeeLamports,
+        }),
+      ],
+      devWalletLamports: totalFeeLamports,
+      affiliateLamports: 0,
+    };
+  }
+
+  const affiliatePublicKey = new PublicKey(affiliateAddress!.trim());
+  const affiliateLamports = Math.round(totalFeeLamports * AFFILIATE_COMMISSION_RATE);
+  const devWalletLamports = totalFeeLamports - affiliateLamports;
+
+  try {
+    const [accInfo, rentMin] = await Promise.all([
+      connection.getAccountInfo(affiliatePublicKey),
+      connection.getMinimumBalanceForRentExemption(0),
+    ]);
+
+    if (!accInfo && affiliateLamports < rentMin) {
+      return {
+        usedAffiliateSplit: false,
+        fallbackReason: "below_rent_exempt_new_account",
+        instructions: [
+          SystemProgram.transfer({
+            fromPubkey: userPublicKey,
+            toPubkey: DEV_WALLET_ADDRESS,
+            lamports: totalFeeLamports,
+          }),
+        ],
+        devWalletLamports: totalFeeLamports,
+        affiliateLamports: 0,
+      };
+    }
+  } catch {
+    // Proceed with standard split if rent check RPC call fails
+  }
+
+  return {
+    usedAffiliateSplit: true,
+    fallbackReason: null,
+    instructions: [
+      SystemProgram.transfer({
+        fromPubkey: userPublicKey,
+        toPubkey: DEV_WALLET_ADDRESS,
+        lamports: devWalletLamports,
+      }),
+      SystemProgram.transfer({
+        fromPubkey: userPublicKey,
+        toPubkey: affiliatePublicKey,
+        lamports: affiliateLamports,
+      }),
+    ],
+    devWalletLamports,
+    affiliateLamports,
+  };
 }
 
 /**

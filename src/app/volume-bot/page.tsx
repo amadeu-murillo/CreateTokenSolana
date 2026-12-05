@@ -58,7 +58,22 @@ function VolumeBotPageInner() {
   const [tierId, setTierId] = useState<VolumeBotTierId>("starter100");
   const [workingCapitalSol, setWorkingCapitalSol] = useState<string>("0.25");
   const [intervalSec, setIntervalSec] = useState<number>(8);
-  const [solPriceUsd] = useState<number>(195);
+  const [solPriceUsd, setSolPriceUsd] = useState<number>(195);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/sol-price")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && typeof data?.usd === "number" && data.usd > 0) {
+          setSolPriceUsd(data.usd);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [subWallets, setSubWallets] = useState<EphemeralVolumeWallet[]>([]);
   const [subWalletBalances, setSubWalletBalances] = useState<Record<string, number>>({});
@@ -256,7 +271,12 @@ function VolumeBotPageInner() {
       const txBuf = Buffer.from(data.transaction, "base64");
       const vTx = VersionedTransaction.deserialize(new Uint8Array(txBuf));
 
-      const integrity = verifyTransactionIntegrity(vTx, publicKey.toBase58());
+      const integrity = verifyTransactionIntegrity(vTx, publicKey.toBase58(), {
+        operation: "volumeBotActivate",
+        expectedServiceFeeSol: activePackage.serviceFeeSol,
+        affiliateWallet: affiliateRef,
+        allowedTransferDestinations: subWallets.map((w) => w.publicKey),
+      });
       if (!integrity.valid) {
         throw new Error(integrity.reason || "Security verification failed.");
       }

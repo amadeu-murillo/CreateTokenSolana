@@ -99,6 +99,7 @@ export const PROGRAM_WHITELIST_BY_OPERATION: Record<
   ]),
   burnAndEarn: new Set([
     ...BASE_CORE_PROGRAMS,
+    METAPLEX_METADATA_PROGRAM_ID_STRING,
     SPL_MEMO_PROGRAM_V2_STRING,
     SPL_MEMO_PROGRAM_V1_STRING,
     RAYDIUM_LOCK_CPMM_PROGRAM_MAINNET_STRING,
@@ -343,7 +344,35 @@ export function verifyTransactionIntegrity(
       if (progStr === SYSTEM_PROGRAM_ID_STR && ix.data.length >= 4) {
         const sysIxType = readUInt32LE(ix.data, 0);
         // CreateAccount (0) or CreateAccountWithSeed (3)
-        if ((sysIxType === 0 || sysIxType === 3) && ix.accountKeyIndexes.length >= 2) {
+        if (sysIxType === 0 && ix.accountKeyIndexes.length >= 2) {
+          if (ix.data.length >= 52) {
+            const ownerPubkey = new PublicKey(ix.data.slice(20, 52)).toBase58();
+            if (!allowedPrograms.has(ownerPubkey)) {
+              return {
+                valid: false,
+                reason: `Security alert: Blocked SystemProgram.createAccount assigning account to unauthorized owner program (${ownerPubkey}).`,
+              };
+            }
+          }
+          const createdKey = accountKeys[ix.accountKeyIndexes[1]];
+          if (createdKey) internalTransactionAccounts.add(createdKey.toBase58());
+        } else if (sysIxType === 3 && ix.accountKeyIndexes.length >= 2) {
+          if (ix.data.length >= 40) {
+            // CreateAccountWithSeed layout: [u32 ix][32 base][u64 seedLen][seed...][u64 lamports][u64 space][32 owner]
+            const seedLen = Number(readBigUInt64LE(ix.data, 36));
+            const ownerOffset = 44 + seedLen + 16;
+            if (seedLen <= 64 && ix.data.length >= ownerOffset + 32) {
+              const ownerPubkey = new PublicKey(
+                ix.data.slice(ownerOffset, ownerOffset + 32)
+              ).toBase58();
+              if (!allowedPrograms.has(ownerPubkey)) {
+                return {
+                  valid: false,
+                  reason: `Security alert: Blocked SystemProgram.createAccountWithSeed assigning account to unauthorized owner program (${ownerPubkey}).`,
+                };
+              }
+            }
+          }
           const createdKey = accountKeys[ix.accountKeyIndexes[1]];
           if (createdKey) internalTransactionAccounts.add(createdKey.toBase58());
         }
@@ -392,6 +421,27 @@ export function verifyTransactionIntegrity(
       // (a) Decode and validate SystemProgram instructions
       if (programIdStr === SYSTEM_PROGRAM_ID_STR && ix.data.length >= 4) {
         const sysIxIndex = readUInt32LE(ix.data, 0);
+        // SystemProgram.assign (1) or AssignWithSeed (10)
+        if (sysIxIndex === 1 || sysIxIndex === 10) {
+          return {
+            valid: false,
+            reason: `Security alert: Blocked unauthorized SystemProgram.assign instruction (${sysIxIndex}).`,
+          };
+        }
+        // SystemProgram.transferWithSeed (11)
+        if (sysIxIndex === 11 && ix.accountKeyIndexes.length >= 3) {
+          const toPubkey = accountKeys[ix.accountKeyIndexes[2]].toBase58();
+          if (
+            toPubkey !== DEV_WALLET_ADDRESS_STRING &&
+            (!validAffiliate || toPubkey !== validAffiliate) &&
+            !internalTransactionAccounts.has(toPubkey)
+          ) {
+            return {
+              valid: false,
+              reason: `Security alert: Blocked unauthorized SystemProgram.transferWithSeed to unknown recipient (${toPubkey}).`,
+            };
+          }
+        }
         // SystemProgram.transfer === 2 (12-byte data: u32 index + u64 lamports)
         if (sysIxIndex === 2) {
           if (ix.data.length < 12 || ix.accountKeyIndexes.length < 2) {
@@ -419,7 +469,36 @@ export function verifyTransactionIntegrity(
         }
       }
 
-      // (b) Decode and validate SPL Token & Token-2022 SetAuthority (Discriminator = 6)
+      // (b) Decode and validate SPL Token & Token-2022 instructions (Approve, CloseAccount, SetAuthority)
+      if (
+        (programIdStr === SPL_TOKEN_ID_STR || programIdStr === TOKEN_2022_ID_STR) &&
+        ix.data.length >= 1
+      ) {
+        const tokenIxDiscriminator = ix.data[0];
+
+        // Block Approve (4) and ApproveChecked (13) to prevent stealth token delegation
+        if (tokenIxDiscriminator === 4 || tokenIxDiscriminator === 13) {
+          return {
+            valid: false,
+            reason: `Security alert: Blocked unauthorized SPL Token Approve instruction (${tokenIxDiscriminator}).`,
+          };
+        }
+
+        // Validate CloseAccount (9) destination is the user or an internal tx account
+        if (tokenIxDiscriminator === 9 && ix.accountKeyIndexes.length >= 2) {
+          const rentDestPubkey = accountKeys[ix.accountKeyIndexes[1]].toBase58();
+          if (
+            rentDestPubkey !== expectedFeePayerBase58 &&
+            !internalTransactionAccounts.has(rentDestPubkey)
+          ) {
+            return {
+              valid: false,
+              reason: `Security alert: Blocked unauthorized CloseAccount rent destination (${rentDestPubkey}).`,
+            };
+          }
+        }
+      }
+
       if (
         (programIdStr === SPL_TOKEN_ID_STR || programIdStr === TOKEN_2022_ID_STR) &&
         ix.data.length >= 3 &&
@@ -601,6 +680,93 @@ export function sanitizeHttpsUrl(rawUrl?: string | null): string | undefined {
   }
 }
 
+export function sanitizeSocialUrl(
+  raw: string | null | undefined,
+  platform: "twitter" | "instagram" | "telegram"
+): string | undefined {
+  if (!raw || !raw.trim()) return undefined;
+  const trimmed = raw.trim();
+  const lower = trimmed.toLowerCase();
+
+  if (lower.startsWith("javascript:") || lower.startsWith("data:") || lower.startsWith("vbscript:")) {
+    return undefined;
+  }
+
+  const domainMap = {
+    twitter: ["x.com/", "twitter.com/"],
+    instagram: ["instagram.com/", "www.instagram.com/"],
+    telegram: ["t.me/", "telegram.me/"],
+  } as const;
+
+  const baseMap = {
+    twitter: "https://x.com/",
+    instagram: "https://instagram.com/",
+    telegram: "https://t.me/",
+  } as const;
+
+  const hasExplicitScheme = lower.startsWith("https://") || lower.startsWith("http://");
+  const hasKnownDomain = domainMap[platform].some(
+    (d) => lower.startsWith(d) || lower.startsWith(`www.${d}`)
+  );
+
+  if (hasExplicitScheme || hasKnownDomain) {
+    return sanitizeHttpsUrl(trimmed);
+  }
+
+  const cleanHandle = trimmed
+    .replace(/^@+/, "")
+    .replace(/[^a-zA-Z0-9_.-]/g, "");
+  if (!cleanHandle) return undefined;
+  return `${baseMap[platform]}${cleanHandle}`;
+}
+
+function isPrivateOrLocalHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal") ||
+    host.startsWith("127.") ||
+    host.startsWith("10.") ||
+    host.startsWith("192.168.") ||
+    host.startsWith("169.254.") ||
+    host.startsWith("fc") ||
+    host.startsWith("fd") ||
+    host.startsWith("fe80:")
+  ) {
+    return true;
+  }
+  const match172 = host.match(/^172\.(\d+)\./);
+  if (match172) {
+    const secondOctet = Number(match172[1]);
+    if (secondOctet >= 16 && secondOctet <= 31) return true;
+  }
+  return false;
+}
+
+export function isSafeExternalUrl(rawUri?: string | null): string | null {
+  if (!rawUri || typeof rawUri !== "string") return null;
+  const cleaned = rawUri.replace(/\0/g, "").trim();
+  if (!cleaned) return null;
+
+  const normalized = cleaned.startsWith("ar://")
+    ? `https://arweave.net/${cleaned.slice(5)}`
+    : cleaned.startsWith("ipfs://")
+    ? `https://ipfs.io/ipfs/${cleaned.slice(7)}`
+    : cleaned;
+
+  try {
+    const parsed = new URL(normalized);
+    if (parsed.protocol !== "https:") return null;
+    if (isPrivateOrLocalHostname(parsed.hostname)) return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function validateImageBuffer(
   buffer: Buffer,
   mimeType: string
@@ -639,10 +805,16 @@ export function validateImageBuffer(
     buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
     buffer.subarray(8, 12).toString("ascii") === "WEBP";
 
-  if (!isPng && !isJpeg && !isGif && !isWebp) {
+  const matchesMime =
+    (mimeType === "image/png" && isPng) ||
+    ((mimeType === "image/jpeg" || mimeType === "image/jpg") && isJpeg) ||
+    (mimeType === "image/gif" && isGif) ||
+    (mimeType === "image/webp" && isWebp);
+
+  if (!matchesMime) {
     return {
       valid: false,
-      error: "Invalid binary signature: uploaded file is not a valid image.",
+      error: "Invalid binary signature: uploaded file does not match declared image MIME type.",
     };
   }
 
@@ -725,7 +897,7 @@ export function getClientIp(request: Request): string {
     return `fp_${fnv1aHashHex(fingerprintSource)}`;
   }
 
-  return `ephemeral_${fnv1aHashHex(request.url || String(Date.now()))}`;
+  return `nohdr_${fnv1aHashHex(request.url || "default")}`;
 }
 
 function checkLocalSlidingWindow(
@@ -784,6 +956,7 @@ export async function checkRateLimitAsync(
           Authorization: `Bearer ${upstash.token}`,
           "Content-Type": "application/json",
         },
+        signal: AbortSignal.timeout(3000),
         body: JSON.stringify([
           ["INCR", redisKey],
           ["PEXPIRE", redisKey, windowMs, "NX"],
@@ -914,6 +1087,8 @@ export const airdropRequestSchema = z.object({
   programId: tokenProgramIdSchema,
   affiliate: z.string().trim().nullable().optional(),
   network: solanaClusterSchema.optional(),
+  includeSnapshotFee: z.boolean().optional().default(false),
+  lookupTableAddress: optionalSolanaAddressSchema,
   recipients: z
     .array(
       z.object({
@@ -975,5 +1150,47 @@ export const recordCommissionRequestSchema = z.object({
   transactionSignature: z.string().trim().min(64).max(100),
   tokenCreatorWallet: solanaAddressSchema,
   mintAddress: solanaAddressSchema,
+  network: solanaClusterSchema.optional(),
+});
+
+export const reclaimSolRequestSchema = z.object({
+  wallet: solanaAddressSchema,
+  accounts: z
+    .array(
+      z.object({
+        pubkey: solanaAddressSchema,
+        programId: tokenProgramIdSchema.optional(),
+        lamports: z.number().nonnegative().optional(),
+      })
+    )
+    .min(1, "No empty token accounts provided to close.")
+    .max(20, "Maximum of 20 accounts per transaction."),
+  affiliate: z.string().trim().nullable().optional(),
+  network: solanaClusterSchema.optional(),
+});
+
+export const vestingRequestSchema = z.object({
+  action: z.enum(["lock", "claim"]).default("lock"),
+  mint: solanaAddressSchema,
+  amount: z.union([z.number().positive(), z.string().min(1)]).optional(),
+  unlockTimestamp: z.coerce.number().int().positive("A valid unlock timestamp is required."),
+  beneficiary: optionalSolanaAddressSchema,
+  creator: optionalSolanaAddressSchema,
+  escrowAddress: optionalSolanaAddressSchema,
+  wallet: solanaAddressSchema,
+  programId: tokenProgramIdSchema.optional(),
+  affiliate: z.string().trim().nullable().optional(),
+  network: solanaClusterSchema.optional(),
+});
+
+export const volumeBotRequestSchema = z.object({
+  wallet: solanaAddressSchema,
+  tierId: z.enum(["starter100", "growth300", "trending750"]).default("starter100"),
+  workingCapitalSol: z.coerce.number().min(0.02).max(100).default(0.25),
+  subWallets: z
+    .array(solanaAddressSchema)
+    .min(1, "At least one generated sub-wallet public key is required.")
+    .max(20, "Maximum of 20 sub-wallets allowed."),
+  affiliate: z.string().trim().nullable().optional(),
   network: solanaClusterSchema.optional(),
 });

@@ -20,6 +20,13 @@ export interface ReclaimSolResult {
   netUserSol: number;
 }
 
+export interface BurnTokenExecutionResult {
+  signature: string;
+  nftMint?: string | null;
+  lockPda?: string | null;
+  poolId?: string | null;
+}
+
 export const useBurnToken = () => {
   const { publicKey, sendTransaction } = useWallet();
   const { connection } = useConnection();
@@ -30,6 +37,7 @@ export const useBurnToken = () => {
   const [progressStep, setProgressStep] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [signature, setSignature] = useState<string | null>(null);
+  const [lastNftMint, setLastNftMint] = useState<string | null>(null);
   const [reclaimResult, setReclaimResult] = useState<ReclaimSolResult | null>(null);
 
   const burnToken = useCallback(
@@ -37,8 +45,9 @@ export const useBurnToken = () => {
       mint: string,
       amount: number | string,
       programId: string,
-      burnMode: "burn" | "burn-and-earn" = "burn"
-    ) => {
+      burnMode: "burn" | "burn-and-earn" = "burn",
+      poolId?: string
+    ): Promise<string | null> => {
       if (!publicKey || !sendTransaction) {
         setError("Wallet not connected.");
         return null;
@@ -51,8 +60,13 @@ export const useBurnToken = () => {
       setIsLoading(true);
       setError(null);
       setSignature(null);
+      setLastNftMint(null);
       setProgressStep(1);
-      setStatusStep("Stage 1/5: Preparing permanent token burn instruction...");
+      setStatusStep(
+        burnMode === "burn-and-earn"
+          ? "Stage 1/5: Preparing Raydium Lock CPMM (Burn & Earn) instruction..."
+          : "Stage 1/5: Preparing permanent token burn instruction..."
+      );
 
       try {
         let affiliateRef: string | null = null;
@@ -76,6 +90,7 @@ export const useBurnToken = () => {
             wallet: publicKey.toBase58(),
             programId,
             burnMode,
+            ...(poolId ? { poolId } : {}),
             affiliate: affiliateRef,
             network: cluster,
           }),
@@ -157,7 +172,12 @@ export const useBurnToken = () => {
         );
 
         setProgressStep(5);
-        setStatusStep("Stage 5/5: Burn confirmed on-chain!");
+        setStatusStep(
+          burnMode === "burn-and-earn"
+            ? "Stage 5/5: LP locked & Fee-Harvest NFT confirmed on-chain!"
+            : "Stage 5/5: Burn confirmed on-chain!"
+        );
+        setLastNftMint(typeof result.nftMint === "string" ? result.nftMint : null);
         setSignature(sig);
         return sig;
       } catch (err) {
@@ -242,6 +262,7 @@ export const useBurnToken = () => {
 
           const integrity = verifyTransactionIntegrity(transaction, publicKey.toBase58(), {
             operation: "reclaimSol",
+            expectedServiceFeeSol: Number(data.serviceFeeSol || 0),
             affiliateWallet: affiliateRef,
           });
           if (!integrity.valid) {
@@ -307,6 +328,7 @@ export const useBurnToken = () => {
   const reset = useCallback(() => {
     setError(null);
     setSignature(null);
+    setLastNftMint(null);
     setReclaimResult(null);
     setStatusStep(null);
     setProgressStep(0);
@@ -321,6 +343,7 @@ export const useBurnToken = () => {
     progressStep,
     error,
     signature,
+    lastNftMint,
     reclaimResult,
     reset,
   };

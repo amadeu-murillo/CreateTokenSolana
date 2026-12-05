@@ -5,10 +5,10 @@ const nextConfig = {
   poweredByHeader: false,
   trailingSlash: false,
   eslint: {
-    ignoreDuringBuilds: true,
+    ignoreDuringBuilds: false,
   },
   typescript: {
-    ignoreBuildErrors: true,
+    ignoreBuildErrors: false,
   },
   experimental: {
     serverComponentsExternalPackages: [
@@ -19,14 +19,18 @@ const nextConfig = {
   },
   images: {
     remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-      {
-        protocol: "http",
-        hostname: "**",
-      },
+      { protocol: "https", hostname: "arweave.net" },
+      { protocol: "https", hostname: "*.arweave.net" },
+      { protocol: "https", hostname: "gateway.irys.xyz" },
+      { protocol: "https", hostname: "devnet.irys.xyz" },
+      { protocol: "https", hostname: "res.cloudinary.com" },
+      { protocol: "https", hostname: "ipfs.io" },
+      { protocol: "https", hostname: "cloudflare-ipfs.com" },
+      { protocol: "https", hostname: "nftstorage.link" },
+      { protocol: "https", hostname: "gateway.pinata.cloud" },
+      { protocol: "https", hostname: "raw.githubusercontent.com" },
+      { protocol: "https", hostname: "shdw-drive.genesysgo.net" },
+      { protocol: "https", hostname: "static.jup.ag" },
     ],
   },
   async rewrites() {
@@ -92,6 +96,31 @@ const nextConfig = {
   async headers() {
     return [
       {
+        source: "/:path*",
+        headers: [
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=63072000; includeSubDomains; preload",
+          },
+          {
+            key: "X-Content-Type-Options",
+            value: "nosniff",
+          },
+          {
+            key: "X-Frame-Options",
+            value: "DENY",
+          },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+        ],
+      },
+      {
         source: "/api/:path*",
         headers: [
           {
@@ -129,7 +158,7 @@ const nextConfig = {
       };
     }
     if (isServer) {
-      config.externals.push("@meteora-ag/dlmm", "bn.js", "@coral-xyz/anchor");
+      config.externals.push("bn.js");
     }
     config.externals.push("pino-pretty", "lokijs", "encoding");
     return config;

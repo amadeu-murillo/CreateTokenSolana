@@ -40,6 +40,7 @@ export async function GET(request: NextRequest) {
           .split(",")
           .map((m) => m.trim())
           .filter(isValidPublicKey)
+          .slice(0, 20)
       : [];
 
     const positions = await discoverUserLiquidityPositions(wallet, network, extraMints);

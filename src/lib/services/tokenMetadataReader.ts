@@ -5,6 +5,7 @@ import {
   getMint,
   getTokenMetadata as getSplToken2022Metadata,
 } from "@solana/spl-token";
+import { isSafeExternalUrl } from "@/lib/security";
 
 export const METAPLEX_PROGRAM_ID = new PublicKey(
   "metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s"
@@ -227,6 +228,8 @@ function normalizeMetadataUri(rawUri?: string | null): string {
   return cleaned;
 }
 
+const MAX_OFFCHAIN_METADATA_BYTES = 64 * 1024; // 64 KiB cap
+
 async function fetchOffChainJsonMetadata(
   uri: string,
   timeoutMs = 5000
@@ -237,8 +240,8 @@ async function fetchOffChainJsonMetadata(
   twitter?: string;
   telegram?: string;
 }> {
-  const normalized = normalizeMetadataUri(uri);
-  if (!normalized || (!normalized.startsWith("https://") && !normalized.startsWith("http://"))) {
+  const safeUrl = isSafeExternalUrl(uri);
+  if (!safeUrl) {
     return {};
   }
 
@@ -246,9 +249,42 @@ async function fetchOffChainJsonMetadata(
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const res = await fetch(normalized, { signal: controller.signal });
+    const res = await fetch(safeUrl, {
+      signal: controller.signal,
+      headers: { Accept: "application/json" },
+    });
     if (!res.ok) return {};
-    const json = await res.json();
+
+    const contentLength = Number(res.headers.get("content-length") || 0);
+    if (contentLength > MAX_OFFCHAIN_METADATA_BYTES) {
+      controller.abort();
+      return {};
+    }
+
+    const reader = res.body?.getReader();
+    let jsonText = "";
+    if (reader) {
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          totalBytes += value.byteLength;
+          if (totalBytes > MAX_OFFCHAIN_METADATA_BYTES) {
+            await reader.cancel();
+            return {};
+          }
+          chunks.push(value);
+        }
+      }
+      jsonText = Buffer.concat(chunks.map((c) => Buffer.from(c))).toString("utf-8");
+    } else {
+      jsonText = await res.text();
+      if (Buffer.byteLength(jsonText, "utf-8") > MAX_OFFCHAIN_METADATA_BYTES) return {};
+    }
+
+    const json = JSON.parse(jsonText);
 
     const rawImage = typeof json?.image === "string" ? normalizeMetadataUri(json.image) : undefined;
     const description = typeof json?.description === "string" ? json.description : undefined;

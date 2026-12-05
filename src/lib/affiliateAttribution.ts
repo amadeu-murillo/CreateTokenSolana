@@ -1,11 +1,16 @@
 import { PublicKey } from "@solana/web3.js";
+import { OFFICIAL_DEV_WALLET_STRING } from "@/config/pricing";
 import { isValidPublicKey } from "@/lib/security";
 
 export const AFFILIATE_REF_STORAGE_KEY = "affiliateRef";
+export const AFFILIATE_SESSION_STORAGE_KEY = "affiliateSessionId";
 export const PENDING_COMMISSIONS_STORAGE_KEY = "pendingAffiliateCommissions";
 export const AFFILIATE_ATTRIBUTION_WINDOW_DAYS = 30;
 export const AFFILIATE_ATTRIBUTION_WINDOW_MS =
   AFFILIATE_ATTRIBUTION_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+export const AFFILIATE_TTL_MS = AFFILIATE_ATTRIBUTION_WINDOW_MS;
+
+let memoryFallbackRefRaw: string | null = null;
 
 /**
  * Attribution precedence rule:
@@ -48,6 +53,24 @@ export function isOnCurvePublicKey(address: string): boolean {
   } catch {
     return false;
   }
+}
+
+export function isValidSolanaWalletAddress(address: string): boolean {
+  return isOnCurvePublicKey(address);
+}
+
+export function isEligibleAffiliateRef(
+  candidateRef: string | null | undefined,
+  currentWallet?: string | null
+): boolean {
+  if (typeof candidateRef !== "string") return false;
+  const cleaned = candidateRef.trim();
+  if (!isValidSolanaWalletAddress(cleaned)) return false;
+  if (cleaned === OFFICIAL_DEV_WALLET_STRING) return false;
+  if (typeof currentWallet === "string" && currentWallet.trim() === cleaned) {
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -141,6 +164,108 @@ export function captureAffiliateRef(
   }
 
   return { activeRef: getStoredAffiliateRef(nowMs), capturedNew: false };
+}
+
+export function persistAffiliateRef(
+  ref: string,
+  nowMs: number = Date.now()
+): StoredAffiliateRefPayload | null {
+  if (typeof ref !== "string" || !isValidSolanaWalletAddress(ref.trim())) {
+    return null;
+  }
+  const cleaned = ref.trim();
+  const payload: StoredAffiliateRefPayload = { ref: cleaned, capturedAt: nowMs };
+  const serialized = JSON.stringify(payload);
+  memoryFallbackRefRaw = serialized;
+
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(AFFILIATE_REF_STORAGE_KEY, serialized);
+    } catch {
+      // Ignore storage quota / privacy mode errors
+    }
+  }
+  return payload;
+}
+
+export function getActiveAffiliateRef(nowMs: number = Date.now()): string | null {
+  if (typeof window !== "undefined") {
+    try {
+      const raw = window.localStorage.getItem(AFFILIATE_REF_STORAGE_KEY);
+      const parsed = parseStoredAffiliateRef(raw, nowMs);
+      if (!parsed) return null;
+      if (parsed.expired) {
+        window.localStorage.removeItem(AFFILIATE_REF_STORAGE_KEY);
+        return null;
+      }
+      return parsed.ref;
+    } catch {
+      return null;
+    }
+  }
+
+  const parsed = parseStoredAffiliateRef(memoryFallbackRefRaw, nowMs);
+  if (!parsed) return null;
+  if (parsed.expired) {
+    memoryFallbackRefRaw = null;
+    return null;
+  }
+  return parsed.ref;
+}
+
+export function clearAffiliateAttribution(): void {
+  memoryFallbackRefRaw = null;
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.removeItem(AFFILIATE_REF_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+}
+
+export function captureAffiliateFromUrl(
+  search: string,
+  currentWallet?: string | null,
+  nowMs: number = Date.now()
+): { ref: string | null; isNewCapture: boolean } {
+  try {
+    const query = search.startsWith("?") ? search : `?${search}`;
+    const params = new URLSearchParams(query);
+    const candidate = params.get("ref")?.trim();
+    if (candidate && isEligibleAffiliateRef(candidate, currentWallet)) {
+      persistAffiliateRef(candidate, nowMs);
+      return { ref: candidate, isNewCapture: true };
+    }
+  } catch {
+    // Ignore malformed query string
+  }
+
+  const active = getActiveAffiliateRef(nowMs);
+  if (active && currentWallet && active === currentWallet.trim()) {
+    return { ref: null, isNewCapture: false };
+  }
+  return { ref: active, isNewCapture: false };
+}
+
+export function getOrCreateAffiliateSessionId(): string {
+  const generateId = () =>
+    `sess_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+
+  if (typeof window === "undefined") {
+    return generateId();
+  }
+  try {
+    const existing = window.sessionStorage.getItem(AFFILIATE_SESSION_STORAGE_KEY);
+    if (existing && existing.length >= 8) {
+      return existing;
+    }
+    const created = generateId();
+    window.sessionStorage.setItem(AFFILIATE_SESSION_STORAGE_KEY, created);
+    return created;
+  } catch {
+    return generateId();
+  }
 }
 
 function readPendingCommissions(): PendingCommissionPayload[] {

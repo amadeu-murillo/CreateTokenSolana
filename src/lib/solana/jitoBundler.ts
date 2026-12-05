@@ -13,6 +13,7 @@ import {
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
+  createCloseAccountInstruction,
   createSyncNativeInstruction,
   getAssociatedTokenAddress,
 } from "@solana/spl-token";
@@ -23,9 +24,6 @@ import {
   deriveRaydiumCpmmPdas,
 } from "@/lib/services/liquidityPoolService";
 
-/**
- * Official Jito Mainnet Block Engine endpoint & 8 Tip Accounts.
- */
 export const JITO_MAINNET_BLOCK_ENGINE_URL =
   "https://mainnet.block-engine.jito.wtf/api/v1/bundles";
 
@@ -71,10 +69,6 @@ export interface GeneratedBuyerWallet {
   buyAmountSol: number;
 }
 
-/**
- * Generates 4 to 8 ephemeral buyer wallets with slightly randomized Anti-Bubblemaps weights
- * so Block-Zero purchases appear distributed across independent holders.
- */
 export function generateAntiBubblemapsBuyerWallets(
   walletCount: number,
   totalBuySol: number
@@ -82,7 +76,6 @@ export function generateAntiBubblemapsBuyerWallets(
   const clampedCount = Math.min(Math.max(Math.round(walletCount) || 4, 1), 8);
   const safeTotalSol = Math.max(0.01, Number(totalBuySol) || 0.2);
 
-  // Subtle organic distribution weights (e.g., 18%, 22%, 27%, 33%) instead of identical flat splits
   const rawWeights: number[] = [];
   for (let i = 0; i < clampedCount; i++) {
     rawWeights.push(0.8 + (i / Math.max(1, clampedCount - 1)) * 0.45);
@@ -122,12 +115,21 @@ export interface AtomicLaunchBundleParams {
 export interface AtomicLaunchBundleResult {
   bundleId: string;
   signatures: string[];
-  mode: "jito-mainnet-bundle" | "devnet-sequential-simulation";
+  mode:
+    | "jito-mainnet-bundle"
+    | "mainnet-sequential-fallback"
+    | "devnet-sequential-simulation";
+}
+
+interface BuyerSwapEntry {
+  publicKey: PublicKey;
+  keypair?: Keypair;
+  buyAmountSol: number;
 }
 
 /**
  * Builds a single-wallet or multi-wallet Raydium CPMM `swapBaseInput` transaction
- * for a chunk of buyer sub-wallets (up to 4 sub-wallets per transaction to stay within the 1232-byte limit).
+ * for a chunk of buyer wallets and closes temporary WSOL ATAs after swapping.
  */
 async function buildBuyerChunkSwapTransaction(params: {
   payerPublicKey: PublicKey;
@@ -135,7 +137,7 @@ async function buildBuyerChunkSwapTransaction(params: {
   baseTokenProgramPubkey: PublicKey;
   cluster: SolanaCluster;
   blockhash: string;
-  buyers: Array<{ keypair: Keypair; buyAmountSol: number }>;
+  buyers: BuyerSwapEntry[];
   ammConfigAddress?: string;
   appendJitoTipSol?: number;
 }): Promise<{ tx: VersionedTransaction; extraSigners: Keypair[] }> {
@@ -165,16 +167,15 @@ async function buildBuyerChunkSwapTransaction(params: {
   const extraSigners: Keypair[] = [];
 
   for (const buyer of buyers) {
-    const subPubkey = buyer.keypair.publicKey;
+    const subPubkey = buyer.publicKey;
     const isMainPayer = subPubkey.equals(payerPublicKey);
-    if (!isMainPayer) {
+    if (!isMainPayer && buyer.keypair) {
       extraSigners.push(buyer.keypair);
     }
 
     const buyLamports = Math.max(10_000, Math.round(buyer.buyAmountSol * LAMPORTS_PER_SOL));
     const ataRentBufferLamports = Math.round(0.003 * LAMPORTS_PER_SOL);
 
-    // 1. Atomic funding of sub-wallet from payerPublicKey (buyAmountSol + 0.003 SOL for ATA rent & fees)
     if (!isMainPayer) {
       instructions.push(
         SystemProgram.transfer({
@@ -185,7 +186,6 @@ async function buildBuyerChunkSwapTransaction(params: {
       );
     }
 
-    // 2. Idempotent creation of WSOL ATA & Base Token ATA for the buyer wallet
     const buyerWsolAta = await getAssociatedTokenAddress(
       WSOL_MINT,
       subPubkey,
@@ -219,11 +219,7 @@ async function buildBuyerChunkSwapTransaction(params: {
         toPubkey: buyerWsolAta,
         lamports: buyLamports,
       }),
-      createSyncNativeInstruction(buyerWsolAta, TOKEN_PROGRAM_ID)
-    );
-
-    // 3. Official Raydium CPMM swapBaseInput instruction (discriminator [143, 190, 90, 218, 196, 30, 51, 222])
-    instructions.push(
+      createSyncNativeInstruction(buyerWsolAta, TOKEN_PROGRAM_ID),
       buildRaydiumCpmmSwapBaseInputInstruction({
         payer: subPubkey,
         authority: pdas.authPda,
@@ -241,7 +237,14 @@ async function buildBuyerChunkSwapTransaction(params: {
         raydiumProgramId: pdas.raydiumProgramId,
         amountIn: BigInt(buyLamports),
         minimumAmountOut: BigInt(1),
-      })
+      }),
+      createCloseAccountInstruction(
+        buyerWsolAta,
+        isMainPayer ? payerPublicKey : subPubkey,
+        subPubkey,
+        [],
+        TOKEN_PROGRAM_ID
+      )
     );
   }
 
@@ -263,12 +266,75 @@ async function buildBuyerChunkSwapTransaction(params: {
   return { tx, extraSigners };
 }
 
-/**
- * Builds and dispatches an Atomic Launch Bundle (up to 5 VersionedTransactions per Jito Bundle:
- * Tx 1: Mint + Metadata + Revocations + Atomic 30%/70% Fee Split,
- * Tx 2: Initialize Raydium CPMM Liquidity Pool,
- * Tx 3 & Tx 4: Multi-Wallet Anti-Bubblemaps Swaps (1 to 8 wallets via Raydium CPMM swapBaseInput) + Jito Validator Tip).
- */
+async function pollJitoBundleConfirmation(params: {
+  bundleId: string;
+  signatures: string[];
+  connection: Connection;
+  timeoutMs?: number;
+}): Promise<boolean> {
+  const { bundleId, signatures, connection, timeoutMs = 25_000 } = params;
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    try {
+      const [statusRes, sigRes] = await Promise.all([
+        fetch(JITO_MAINNET_BLOCK_ENGINE_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(5000),
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "getBundleStatuses",
+            params: [[bundleId]],
+          }),
+        }).then((r) => (r.ok ? r.json() : null)),
+        signatures.length > 0
+          ? connection.getSignatureStatuses(signatures).catch(() => null)
+          : Promise.resolve(null),
+      ]);
+
+      const bundleEntry = statusRes?.result?.value?.[0];
+      if (bundleEntry) {
+        if (bundleEntry.err) {
+          throw new Error(`Jito Bundle rejected on-chain: ${JSON.stringify(bundleEntry.err)}`);
+        }
+        if (
+          bundleEntry.confirmation_status === "confirmed" ||
+          bundleEntry.confirmation_status === "finalized"
+        ) {
+          return true;
+        }
+      }
+
+      const sigStatuses = sigRes?.value;
+      if (Array.isArray(sigStatuses) && sigStatuses.length > 0 && sigStatuses.every(Boolean)) {
+        const failed = sigStatuses.find((s) => s?.err);
+        if (failed) {
+          throw new Error(`Bundle transaction failed: ${JSON.stringify(failed.err)}`);
+        }
+        const allConfirmed = sigStatuses.every(
+          (s) =>
+            s?.confirmationStatus === "confirmed" ||
+            s?.confirmationStatus === "finalized"
+        );
+        if (allConfirmed) return true;
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith("Jito Bundle rejected")) {
+        throw err;
+      }
+      if (err instanceof Error && err.message.startsWith("Bundle transaction failed")) {
+        throw err;
+      }
+    }
+
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+
+  return false;
+}
+
 export async function buildAndSendAtomicLaunchBundle(
   params: AtomicLaunchBundleParams
 ): Promise<AtomicLaunchBundleResult> {
@@ -282,7 +348,6 @@ export async function buildAndSendAtomicLaunchBundle(
     baseTokenProgramId,
     jitoTipSol = 0.002,
     firstBuySol = 0,
-    poolVaultAddress,
     ammConfigAddress,
     isMultiWalletBundle = false,
     multiWalletBuys,
@@ -297,7 +362,6 @@ export async function buildAndSendAtomicLaunchBundle(
       ? TOKEN_2022_PROGRAM_ID
       : TOKEN_PROGRAM_ID;
 
-  // Case A: Multi-Wallet Anti-Bubblemaps Buy (1 to 8 sub-wallets in Tx 3 & Tx 4, up to 5 txs max in bundle)
   if (
     isMultiWalletBundle &&
     Array.isArray(multiWalletBuys) &&
@@ -305,18 +369,21 @@ export async function buildAndSendAtomicLaunchBundle(
     baseMintAddress
   ) {
     const baseMintPubkey = new PublicKey(baseMintAddress);
-    const validBuyers = multiWalletBuys
+    const validBuyers: BuyerSwapEntry[] = multiWalletBuys
       .slice(0, 8)
       .filter((b) => b.secretKey && b.secretKey.length === 64 && b.buyAmountSol > 0)
-      .map((b) => ({
-        keypair: Keypair.fromSecretKey(Uint8Array.from(b.secretKey)),
-        buyAmountSol: b.buyAmountSol,
-      }));
+      .map((b) => {
+        const kp = Keypair.fromSecretKey(Uint8Array.from(b.secretKey));
+        return {
+          publicKey: kp.publicKey,
+          keypair: kp,
+          buyAmountSol: b.buyAmountSol,
+        };
+      });
 
-    // Split up to 8 buyer sub-wallets into chunks of 4 across Transaction 3 and Transaction 4
     const maxRemainingSlots = Math.max(1, 5 - txsToSign.length);
     const chunkSize = Math.ceil(validBuyers.length / Math.min(2, maxRemainingSlots));
-    const chunks: Array<Array<{ keypair: Keypair; buyAmountSol: number }>> = [];
+    const chunks: BuyerSwapEntry[][] = [];
 
     for (let i = 0; i < validBuyers.length && chunks.length < maxRemainingSlots; i += chunkSize) {
       chunks.push(validBuyers.slice(i, i + chunkSize));
@@ -337,7 +404,6 @@ export async function buildAndSendAtomicLaunchBundle(
       txsToSign.push(tx);
     }
   } else if (txsToSign.length < 5 && (firstBuySol > 0 || jitoTipSol > 0)) {
-    // Case B: Single-wallet First Buy via real Raydium CPMM swapBaseInput (or fallback transfer + Jito tip)
     if (firstBuySol > 0 && baseMintAddress) {
       const baseMintPubkey = new PublicKey(baseMintAddress);
       const { tx } = await buildBuyerChunkSwapTransaction({
@@ -348,55 +414,24 @@ export async function buildAndSendAtomicLaunchBundle(
         blockhash,
         buyers: [
           {
-            keypair: Keypair.generate(), // Unused signer when pubkey equals payerPublicKey; handled below
+            publicKey: payerPublicKey,
             buyAmountSol: firstBuySol,
           },
-        ].map((item) => ({
-          // Use a proxy Keypair object whose publicKey is payerPublicKey so no extra signer is needed
-          keypair: {
-            publicKey: payerPublicKey,
-            secretKey: new Uint8Array(64),
-          } as unknown as Keypair,
-          buyAmountSol: item.buyAmountSol,
-        })),
+        ],
         ammConfigAddress,
         appendJitoTipSol: jitoTipSol,
       });
       txsToSign.push(tx);
-    } else {
-      const tx3Instructions: TransactionInstruction[] = [];
-
-      if (firstBuySol > 0 && poolVaultAddress) {
-        try {
-          const vaultPubkey = new PublicKey(poolVaultAddress);
-          tx3Instructions.push(
-            SystemProgram.transfer({
-              fromPubkey: payerPublicKey,
-              toPubkey: vaultPubkey,
-              lamports: Math.round(firstBuySol * LAMPORTS_PER_SOL),
-            })
-          );
-        } catch {
-          // Ignore invalid vault pubkey
-        }
-      }
-
-      if (cluster === "mainnet-beta" && jitoTipSol > 0) {
-        tx3Instructions.push(buildJitoTipInstruction(payerPublicKey, jitoTipSol));
-      }
-
-      if (tx3Instructions.length > 0) {
-        const msgV0 = new TransactionMessage({
-          payerKey: payerPublicKey,
-          recentBlockhash: blockhash,
-          instructions: tx3Instructions,
-        }).compileToV0Message();
-        txsToSign.push(new VersionedTransaction(msgV0));
-      }
+    } else if (cluster === "mainnet-beta" && jitoTipSol > 0) {
+      const tipMsgV0 = new TransactionMessage({
+        payerKey: payerPublicKey,
+        recentBlockhash: blockhash,
+        instructions: [buildJitoTipInstruction(payerPublicKey, jitoTipSol)],
+      }).compileToV0Message();
+      txsToSign.push(new VersionedTransaction(tipMsgV0));
     }
   }
 
-  // Enforce Jito Bundle maximum of 5 VersionedTransactions
   const boundedTxsToSign = txsToSign.slice(0, 5);
 
   onStatusUpdate?.(
@@ -409,7 +444,6 @@ export async function buildAndSendAtomicLaunchBundle(
   const signedTransactions = await signAllTransactions(boundedTxsToSign);
   const signatures: string[] = [];
 
-  // Devnet mode: execute sequentially on Devnet RPC
   if (cluster === "devnet") {
     for (let i = 0; i < signedTransactions.length; i++) {
       onStatusUpdate?.(
@@ -444,7 +478,6 @@ export async function buildAndSendAtomicLaunchBundle(
     };
   }
 
-  // Mainnet-Beta mode: encode signed transactions in base58 and submit to Jito Block Engine
   const base58Txs = signedTransactions.map((tx) => {
     const serialized = tx.serialize();
     if (tx.signatures[0]) {
@@ -459,6 +492,7 @@ export async function buildAndSendAtomicLaunchBundle(
     const jitoResponse = await fetch(JITO_MAINNET_BLOCK_ENGINE_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(10_000),
       body: JSON.stringify({
         jsonrpc: "2.0",
         id: 1,
@@ -470,18 +504,42 @@ export async function buildAndSendAtomicLaunchBundle(
     if (jitoResponse.ok) {
       const jitoJson = await jitoResponse.json();
       if (jitoJson.result) {
-        return {
-          bundleId: String(jitoJson.result),
+        const bundleId = String(jitoJson.result);
+        onStatusUpdate?.("Aguardando confirmação atômica do Jito Bundle on-chain...", 4);
+        const confirmed = await pollJitoBundleConfirmation({
+          bundleId,
           signatures,
-          mode: "jito-mainnet-bundle",
-        };
+          connection,
+        });
+        if (confirmed) {
+          return {
+            bundleId,
+            signatures,
+            mode: "jito-mainnet-bundle",
+          };
+        }
+        throw new Error(
+          `Jito Bundle (${bundleId}) did not land on-chain within the confirmation window.`
+        );
       }
     }
   } catch (err) {
+    if (
+      err instanceof Error &&
+      (err.message.startsWith("Jito Bundle rejected") ||
+        err.message.startsWith("Bundle transaction failed") ||
+        err.message.startsWith("Jito Bundle ("))
+    ) {
+      throw err;
+    }
     console.warn("Jito Block Engine direct submission fell back to sequential Mainnet RPC:", err);
   }
 
-  // Fallback to sequential Mainnet RPC broadcast if Jito Block Engine is unreachable from client region
+  onStatusUpdate?.(
+    "Jito Block Engine indisponível; enviando transações sequencialmente via Mainnet RPC...",
+    4
+  );
+
   const fallbackSigs: string[] = [];
   for (let i = 0; i < signedTransactions.length; i++) {
     if (i > 0) await new Promise((r) => setTimeout(r, 2500));
@@ -503,8 +561,8 @@ export async function buildAndSendAtomicLaunchBundle(
   }
 
   return {
-    bundleId: `jito-fallback-${fallbackSigs[0]?.slice(0, 12) || Date.now()}`,
+    bundleId: `mainnet-seq-${fallbackSigs[0]?.slice(0, 12) || Date.now()}`,
     signatures: fallbackSigs,
-    mode: "jito-mainnet-bundle",
+    mode: "mainnet-sequential-fallback",
   };
 }

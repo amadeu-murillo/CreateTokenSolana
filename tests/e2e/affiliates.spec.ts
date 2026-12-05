@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 
-const VALID_WALLET = "CP6teSg2LUxQsSBBtwZ9xjG2aZjjznhfCvGED9LNgjrJ";
+const VALID_WALLET = "7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU";
 
 test.describe("Affiliates canonical routing, attribution & responsive UI", () => {
   test("redirects /afiliates and /afiliados with 301 preserving ?ref=", async ({ request }) => {

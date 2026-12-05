@@ -6,7 +6,6 @@ import TokenForm from "@/components/TokenForm";
 import CostSummary from "@/components/CostSummary";
 import { useCluster } from "@/context/WalletContext";
 import { useLanguage } from "@/context/LanguageContext";
-import createStyles from "@/app/create/Create.module.css";
 import homeStyles from "./Home.module.css";
 import { DollarSign, HelpCircle, ShieldCheck, Layers, Flame, Send, Settings } from "lucide-react";
 
@@ -55,8 +54,8 @@ export default function Home() {
   ];
 
   return (
-    <div className={createStyles.pageContainer}>
-      <header className={createStyles.header}>
+    <div className={homeStyles.pageContainer}>
+      <header className={homeStyles.header}>
         <div
           className={homeStyles.clusterBanner}
           style={{
@@ -67,32 +66,32 @@ export default function Home() {
         >
           <span>{isDevnet ? t.home.heroBadgeDevnet : t.home.heroBadgeMainnet}</span>
         </div>
-        <h1 className={createStyles.title}>{t.home.heroTitle}</h1>
-        <p className={createStyles.description}>{t.home.heroSubtitle}</p>
+        <h1 className={homeStyles.title}>{t.home.heroTitle}</h1>
+        <p className={homeStyles.description}>{t.home.heroSubtitle}</p>
       </header>
 
-      <div className={createStyles.grid} id="create-form">
-        <div className={createStyles.formContainer}>
+      <div className={homeStyles.grid} id="create-form">
+        <div className={homeStyles.formContainer}>
           <TokenForm />
         </div>
 
-        <aside className={createStyles.sidebar}>
-          <div className={createStyles.infoContainer}>
-            <div className={createStyles.sidebarSection}>
-              <h3 className={createStyles.sidebarTitle}>
+        <aside className={homeStyles.sidebar}>
+          <div className={homeStyles.infoContainer}>
+            <div className={homeStyles.sidebarSection}>
+              <h3 className={homeStyles.sidebarTitle}>
                 <DollarSign size={22} /> {t.home.costSummaryTitle}
               </h3>
               <CostSummary operation="createToken" />
             </div>
 
-            <div className={createStyles.sidebarSection}>
-              <h3 className={createStyles.sidebarTitle}>
+            <div className={homeStyles.sidebarSection}>
+              <h3 className={homeStyles.sidebarTitle}>
                 <HelpCircle size={22} /> {t.home.quickGuideTitle}
               </h3>
               {t.home.quickGuide.map((item, index) => (
-                <div key={index} className={createStyles.infoItem}>
-                  <p className={createStyles.infoTitle}>{item.title}</p>
-                  <p className={createStyles.infoDescription}>{item.description}</p>
+                <div key={index} className={homeStyles.infoItem}>
+                  <p className={homeStyles.infoTitle}>{item.title}</p>
+                  <p className={homeStyles.infoDescription}>{item.description}</p>
                 </div>
               ))}
             </div>

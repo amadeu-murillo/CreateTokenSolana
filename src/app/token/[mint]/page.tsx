@@ -15,6 +15,7 @@ import {
   OnChainTokenMetadataResult,
 } from "@/lib/services/tokenMetadataReader";
 import { SITE_URL } from "@/lib/seo";
+import { sanitizeHttpsUrl, sanitizeSocialUrl } from "@/lib/security";
 
 interface ActiveVestingLockItem {
   escrowAddress: string;
@@ -272,7 +273,9 @@ function PublicTokenPageInner() {
                   }}
                 >
                   {tokenInfo.description}
-                  {(tokenInfo.website || tokenInfo.twitter || tokenInfo.telegram) && (
+                  {(sanitizeHttpsUrl(tokenInfo.website) ||
+                    sanitizeSocialUrl(tokenInfo.twitter, "twitter") ||
+                    sanitizeSocialUrl(tokenInfo.telegram, "telegram")) && (
                     <div
                       style={{
                         display: "flex",
@@ -282,9 +285,9 @@ function PublicTokenPageInner() {
                         fontSize: "0.8rem",
                       }}
                     >
-                      {tokenInfo.website && (
+                      {sanitizeHttpsUrl(tokenInfo.website) && (
                         <a
-                          href={tokenInfo.website}
+                          href={sanitizeHttpsUrl(tokenInfo.website)!}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ color: "#14f195", textDecoration: "underline" }}
@@ -292,13 +295,9 @@ function PublicTokenPageInner() {
                           🌐 Website ↗
                         </a>
                       )}
-                      {tokenInfo.twitter && (
+                      {sanitizeSocialUrl(tokenInfo.twitter, "twitter") && (
                         <a
-                          href={
-                            tokenInfo.twitter.startsWith("http")
-                              ? tokenInfo.twitter
-                              : `https://x.com/${tokenInfo.twitter.replace(/^@/, "")}`
-                          }
+                          href={sanitizeSocialUrl(tokenInfo.twitter, "twitter")!}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ color: "#00d1ff", textDecoration: "underline" }}
@@ -306,13 +305,9 @@ function PublicTokenPageInner() {
                           𝕏 Twitter / X ↗
                         </a>
                       )}
-                      {tokenInfo.telegram && (
+                      {sanitizeSocialUrl(tokenInfo.telegram, "telegram") && (
                         <a
-                          href={
-                            tokenInfo.telegram.startsWith("http")
-                              ? tokenInfo.telegram
-                              : `https://t.me/${tokenInfo.telegram.replace(/^@/, "")}`
-                          }
+                          href={sanitizeSocialUrl(tokenInfo.telegram, "telegram")!}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ color: "#c4b5fd", textDecoration: "underline" }}

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { doc, setDoc, serverTimestamp } from "firebase/firestore";
 import { z } from "zod";
 import { db, inMemoryAffiliateEventsStore, isFirebaseConfigured } from "@/lib/firebase";
-import { checkRateLimit, getClientIp, sanitizeErrorMessage } from "@/lib/security";
+import { checkRateLimitAsync, getClientIp, sanitizeErrorMessage } from "@/lib/security";
 import { isEligibleAffiliateRef } from "@/lib/affiliateAttribution";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ const affiliateEventSchema = z.object({
 
 export async function POST(request: Request) {
   const clientIp = getClientIp(request);
-  const rateLimit = checkRateLimit(`affiliate-events:${clientIp}`, 40, 60_000);
+  const rateLimit = await checkRateLimitAsync(`affiliate-events:${clientIp}`, 40, 60_000);
   if (!rateLimit.allowed) {
     return NextResponse.json(
       { error: `Too many requests. Retry in ${rateLimit.retryAfterSeconds}s.` },

@@ -1,7 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { sanitizeHttpsUrl } from "@/lib/security";
+import { sanitizeHttpsUrl, sanitizeSocialUrl } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
+
+function inferImageMimeType(url: string): string {
+  const lower = url.split("?")[0].toLowerCase();
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  if (lower.endsWith(".gif")) return "image/gif";
+  return "image/png";
+}
 
 export async function GET(request: NextRequest) {
   try {
@@ -28,18 +36,16 @@ export async function GET(request: NextRequest) {
     if (website) {
       attributes.push({ trait_type: "Website", value: website });
     }
-    if (twitter) {
-      const cleanHandle = twitter.replace(/^@/, "").replace(/[^a-zA-Z0-9_:/.-]/g, "");
-      const twitterUrl = sanitizeHttpsUrl(twitter) || `https://x.com/${cleanHandle}`;
+    const twitterUrl = sanitizeSocialUrl(twitter, "twitter");
+    if (twitterUrl) {
       attributes.push({ trait_type: "Twitter", value: twitterUrl });
     }
-    if (instagram) {
-      const cleanHandle = instagram.replace(/^@/, "").replace(/[^a-zA-Z0-9_:/.-]/g, "");
-      const instagramUrl =
-        sanitizeHttpsUrl(instagram) || `https://instagram.com/${cleanHandle}`;
+    const instagramUrl = sanitizeSocialUrl(instagram, "instagram");
+    if (instagramUrl) {
       attributes.push({ trait_type: "Instagram", value: instagramUrl });
     }
 
+    const imageType = inferImageMimeType(imageUrl);
     const metadata = {
       name,
       symbol,
@@ -47,13 +53,17 @@ export async function GET(request: NextRequest) {
       description: description || `Token ${name} - Symbol ${symbol}`,
       attributes,
       properties: {
-        files: [{ uri: imageUrl, type: "image/png" }],
+        files: [{ uri: imageUrl, type: imageType }],
         category: "image",
       },
       ...(website && { external_url: website }),
     };
 
-    return NextResponse.json(metadata);
+    return NextResponse.json(metadata, {
+      headers: {
+        "Cache-Control": "public, s-maxage=86400, stale-while-revalidate=604800",
+      },
+    });
   } catch (error) {
     console.error("Error generating metadata:", error);
     return NextResponse.json({ error: "Failed to generate metadata." }, { status: 500 });

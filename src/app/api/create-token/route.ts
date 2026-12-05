@@ -9,6 +9,7 @@ import {
   getClientIp,
   sanitizeErrorMessage,
   sanitizeHttpsUrl,
+  sanitizeSocialUrl,
 } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
@@ -94,16 +95,13 @@ export async function POST(request: NextRequest) {
       attributes.push({ trait_type: "Website", value: safeWebsite });
       additionalMetadata.push(["website", safeWebsite]);
     }
-    if (twitter) {
-      const cleanHandle = twitter.replace(/^@/, "").replace(/[^a-zA-Z0-9_:/.-]/g, "");
-      const twitterUrl = sanitizeHttpsUrl(twitter) || `https://x.com/${cleanHandle}`;
+    const twitterUrl = sanitizeSocialUrl(twitter, "twitter");
+    if (twitterUrl) {
       attributes.push({ trait_type: "Twitter", value: twitterUrl });
       additionalMetadata.push(["twitter", twitterUrl]);
     }
-    if (instagram) {
-      const cleanHandle = instagram.replace(/^@/, "").replace(/[^a-zA-Z0-9_:/.-]/g, "");
-      const instagramUrl =
-        sanitizeHttpsUrl(instagram) || `https://instagram.com/${cleanHandle}`;
+    const instagramUrl = sanitizeSocialUrl(instagram, "instagram");
+    if (instagramUrl) {
       attributes.push({ trait_type: "Instagram", value: instagramUrl });
       additionalMetadata.push(["instagram", instagramUrl]);
     }

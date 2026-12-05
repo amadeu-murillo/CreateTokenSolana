@@ -3,30 +3,31 @@ import {
   PublicKey,
   TransactionMessage,
   VersionedTransaction,
-  ComputeBudgetProgram,
 } from "@solana/web3.js";
 import {
   createSetAuthorityInstruction,
   AuthorityType,
+  getMint,
 } from "@solana/spl-token";
 import { SERVICE_FEE_MANAGE_AUTHORITY_LAMPORTS } from "@/lib/constants";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
   manageAuthorityRequestSchema,
+  sanitizeErrorMessage,
 } from "@/lib/security";
 import {
+  buildDynamicComputeBudgetInstructions,
   buildServiceFeeInstructions,
   getSolanaConnection,
 } from "@/lib/services/solanaHelpers";
 
 export const dynamic = "force-dynamic";
 
-
 export async function POST(request: Request) {
   try {
     const clientIp = getClientIp(request);
-    const rateLimit = checkRateLimit(`manage-authority:${clientIp}`, 15, 60_000);
+    const rateLimit = await checkRateLimitAsync(`manage-authority:${clientIp}`, 15, 60_000);
 
     if (!rateLimit.allowed) {
       return NextResponse.json(
@@ -59,13 +60,30 @@ export async function POST(request: Request) {
     const mintPublicKey = new PublicKey(mint);
     const tokenProgramId = new PublicKey(programId);
 
+    const mintInfo = await getMint(connection, mintPublicKey, "confirmed", tokenProgramId);
+    const currentAuthority =
+      authorityType === "mint" ? mintInfo.mintAuthority : mintInfo.freezeAuthority;
+
+    if (!currentAuthority) {
+      return NextResponse.json(
+        { error: `The ${authorityType} authority for this token is already revoked.` },
+        { status: 400 }
+      );
+    }
+
+    if (!currentAuthority.equals(userPublicKey)) {
+      return NextResponse.json(
+        {
+          error: `Connected wallet is not the active ${authorityType} authority for this token.`,
+        },
+        { status: 403 }
+      );
+    }
+
     const type =
       authorityType === "mint" ? AuthorityType.MintTokens : AuthorityType.FreezeAccount;
 
-    const instructions = [
-      ComputeBudgetProgram.setComputeUnitLimit({ units: 200_000 }),
-      ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 15_000 }),
-      // Mandatory Service Fee routed to DEV_WALLET_ADDRESS
+    const coreInstructions = [
       ...buildServiceFeeInstructions(
         userPublicKey,
         SERVICE_FEE_MANAGE_AUTHORITY_LAMPORTS,
@@ -80,6 +98,16 @@ export async function POST(request: Request) {
         tokenProgramId
       ),
     ];
+
+    const computeBudgetIxs = await buildDynamicComputeBudgetInstructions({
+      connection,
+      payerKey: userPublicKey,
+      instructions: coreInstructions,
+      defaultUnits: 200_000,
+      defaultMicroLamports: 15_000,
+    });
+
+    const instructions = [...computeBudgetIxs, ...coreInstructions];
 
     const { blockhash, lastValidBlockHeight } = await connection.getLatestBlockhash("confirmed");
 
@@ -101,8 +129,14 @@ export async function POST(request: Request) {
     });
   } catch (error) {
     console.error("Error managing authority:", error);
-    const errorMessage =
-      error instanceof Error ? error.message : "Internal server error while revoking authority.";
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    return NextResponse.json(
+      {
+        error: sanitizeErrorMessage(
+          error,
+          "Internal server error while revoking authority."
+        ),
+      },
+      { status: 500 }
+    );
   }
 }

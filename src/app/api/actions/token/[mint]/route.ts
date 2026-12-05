@@ -9,9 +9,11 @@ import {
   VersionedTransaction,
 } from "@solana/web3.js";
 import {
+  AccountLayout,
   TOKEN_2022_PROGRAM_ID,
   TOKEN_PROGRAM_ID,
   createAssociatedTokenAccountIdempotentInstruction,
+  createCloseAccountInstruction,
   createSyncNativeInstruction,
   getAssociatedTokenAddress,
 } from "@solana/spl-token";
@@ -29,7 +31,12 @@ import {
 } from "@/lib/constants";
 import { PRICING_SOL } from "@/config/pricing";
 import { SITE_URL } from "@/lib/seo";
-import { isValidPublicKey, sanitizeErrorMessage } from "@/lib/security";
+import {
+  checkRateLimitAsync,
+  getClientIp,
+  isValidPublicKey,
+  sanitizeErrorMessage,
+} from "@/lib/security";
 import {
   buildServiceFeeInstructions,
   getSolanaConnection,
@@ -171,6 +178,15 @@ export async function POST(
   context: { params: { mint: string } }
 ) {
   try {
+    const clientIp = getClientIp(request);
+    const rateLimit = await checkRateLimitAsync(`blink-swap:${clientIp}`, 30, 60_000);
+    if (!rateLimit.allowed) {
+      return NextResponse.json(
+        { message: `Rate limit exceeded. Please wait ${rateLimit.retryAfterSeconds}s.` },
+        { status: 429, headers: ACTIONS_CORS_HEADERS }
+      );
+    }
+
     const mintParam = (context.params?.mint || "").trim();
     if (!isValidPublicKey(mintParam)) {
       return NextResponse.json(
@@ -190,7 +206,13 @@ export async function POST(
 
     const searchParams = request.nextUrl.searchParams;
     const rawAmount = parseFloat(searchParams.get("amount") || "0.1");
-    const amountSol = Number.isFinite(rawAmount) && rawAmount > 0 ? rawAmount : 0.1;
+    if (!Number.isFinite(rawAmount) || rawAmount < 0.001 || rawAmount > 1000) {
+      return NextResponse.json(
+        { message: "Swap amount must be between 0.001 and 1000 SOL." },
+        { status: 400, headers: ACTIONS_CORS_HEADERS }
+      );
+    }
+    const amountSol = rawAmount;
     const lamports = Math.max(100_000, Math.round(amountSol * LAMPORTS_PER_SOL));
     const ref = searchParams.get("ref");
     const cluster: SolanaCluster =
@@ -213,12 +235,13 @@ export async function POST(
     if (cluster === "mainnet-beta") {
       try {
         const quoteUrl = `https://quote-api.jup.ag/v6/quote?inputMint=${WSOL_MINT.toBase58()}&outputMint=${mintParam}&amount=${lamports}&slippageBps=150`;
-        const quoteRes = await fetch(quoteUrl);
+        const quoteRes = await fetch(quoteUrl, { signal: AbortSignal.timeout(6000) });
         if (quoteRes.ok) {
           const quoteResponse = await quoteRes.json();
           const swapIxRes = await fetch("https://quote-api.jup.ag/v6/swap-instructions", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(6000),
             body: JSON.stringify({
               quoteResponse,
               userPublicKey: userPubkey.toBase58(),
@@ -316,6 +339,34 @@ export async function POST(
       const inputVault = pdas.isBaseToken0 ? pdas.token1VaultPda : pdas.token0VaultPda;
       const outputVault = pdas.isBaseToken0 ? pdas.token0VaultPda : pdas.token1VaultPda;
 
+      // Estimate minimumAmountOut with 2% slippage protection from pool vault reserves when available
+      let minimumAmountOut = BigInt(1);
+      try {
+        const [inVaultAcc, outVaultAcc] = await connection.getMultipleAccountsInfo(
+          [inputVault, outputVault],
+          "confirmed"
+        );
+        if (
+          inVaultAcc &&
+          outVaultAcc &&
+          inVaultAcc.data.length >= AccountLayout.span &&
+          outVaultAcc.data.length >= AccountLayout.span
+        ) {
+          const reserveIn = AccountLayout.decode(inVaultAcc.data.subarray(0, AccountLayout.span)).amount;
+          const reserveOut = AccountLayout.decode(outVaultAcc.data.subarray(0, AccountLayout.span)).amount;
+          const amountInBig = BigInt(lamports);
+          if (reserveIn > BigInt(0) && reserveOut > BigInt(0)) {
+            const expectedOut = (amountInBig * reserveOut) / (reserveIn + amountInBig);
+            const withSlippage = (expectedOut * BigInt(98)) / BigInt(100);
+            if (withSlippage > BigInt(1)) {
+              minimumAmountOut = withSlippage;
+            }
+          }
+        }
+      } catch {
+        // Fallback to 1 unit if vault reserves cannot be fetched
+      }
+
       const instructions: TransactionInstruction[] = [
         ComputeBudgetProgram.setComputeUnitLimit({ units: 400_000 }),
         ComputeBudgetProgram.setComputeUnitPrice({ microLamports: 25_000 }),
@@ -356,8 +407,15 @@ export async function POST(
           observationState: pdas.observationStatePda,
           raydiumProgramId: pdas.raydiumProgramId,
           amountIn: BigInt(lamports),
-          minimumAmountOut: BigInt(1),
+          minimumAmountOut,
         }),
+        createCloseAccountInstruction(
+          userWsolAta,
+          userPubkey,
+          userPubkey,
+          [],
+          TOKEN_PROGRAM_ID
+        ),
       ];
 
       const { blockhash } = await connection.getLatestBlockhash("confirmed");

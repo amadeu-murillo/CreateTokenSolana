@@ -14,7 +14,6 @@ import {
   getMint,
 } from "@solana/spl-token";
 import {
-  SERVICE_FEE_BURN_AND_EARN_LAMPORTS,
   SERVICE_FEE_BURN_TOKEN_LAMPORTS,
   WSOL_MINT,
 } from "@/lib/constants";
@@ -22,6 +21,7 @@ import {
   burnTokenRequestSchema,
   checkRateLimitAsync,
   getClientIp,
+  isValidPublicKey,
   sanitizeErrorMessage,
   toRawTokenAmount,
 } from "@/lib/security";
@@ -30,6 +30,7 @@ import {
   buildServiceFeeInstructions,
   getSolanaConnection,
 } from "@/lib/services/solanaHelpers";
+import { lockCpmmLpPositionTransaction } from "@/lib/services/raydiumLockService";
 
 export const dynamic = "force-dynamic";
 
@@ -65,10 +66,25 @@ export async function POST(request: Request) {
     } = parsed.data;
 
     const burnMode = rawBody?.burnMode === "burn-and-earn" ? "burn-and-earn" : "burn";
-    const serviceFeeLamports =
-      burnMode === "burn-and-earn"
-        ? SERVICE_FEE_BURN_AND_EARN_LAMPORTS
-        : SERVICE_FEE_BURN_TOKEN_LAMPORTS;
+
+    // Phase 2.1: Burn & Earn executes a real Raydium Lock CPMM transaction (never burns LP tokens)
+    if (burnMode === "burn-and-earn") {
+      const poolId =
+        typeof rawBody?.poolId === "string" && isValidPublicKey(rawBody.poolId.trim())
+          ? rawBody.poolId.trim()
+          : undefined;
+      const lockRes = await lockCpmmLpPositionTransaction({
+        lpMint: mint,
+        poolId,
+        amount,
+        wallet,
+        affiliate,
+        network,
+      });
+      return NextResponse.json(lockRes);
+    }
+
+    const serviceFeeLamports = SERVICE_FEE_BURN_TOKEN_LAMPORTS;
 
     const connection = getSolanaConnection(network);
     const userPublicKey = new PublicKey(wallet);
